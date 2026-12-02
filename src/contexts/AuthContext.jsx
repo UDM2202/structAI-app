@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import { pullPrefs, clearLocalPrefs } from '../utils/userPrefs';
 import { authApi, communityApi, setTokens, clearTokens, getTokens, tokenUserId, SESSION_EXPIRED } from '../services/accountsApi';
 
 // Sign-in goes to the accounts server (Django, services/accountsApi.js): real
@@ -29,8 +30,24 @@ const saveSession = (u, remember) => {
   (remember ? sessionStorage : localStorage).removeItem('auth_user');
   store.setItem('auth_user', JSON.stringify(u));
 };
-// sign-up details the server does not take, held until the email is verified
-const PENDING_KEY = 'pending_signup';
+// The account's name and username live on the server (first_name / last_name /
+// username). The rest of the profile the server has no field for is one
+// account-wide preference, so it follows the account to every browser.
+const PROFILE_PREF = 'acct:profile';
+const EXTRAS = ['profession', 'job_title', 'qualifications', 'company', 'phone', 'location', 'bio', 'avatar', 'tour_done_at'];
+const pickExtras = (o) => Object.fromEntries(EXTRAS.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+const splitName = (name) => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return { first_name: parts.slice(0, -1).join(' ') || parts[0] || '', last_name: parts.length > 1 ? parts[parts.length - 1] : '' };
+};
+// what the Security pages and the dashboard need to know about the server account
+const accountFacts = (a) => ({
+  auth_provider: a.auth_provider || 'email',
+  email_verified: !!a.email_verified,
+  two_factor_enabled: !!a.two_factor_enabled,
+  has_password: a.has_password !== false,
+  country: a.country || '',
+});
 
 // A community profile with no name yet gets the account's own details, so a
 // new user does not appear under their bare username. Never overwrites.
@@ -61,13 +78,11 @@ export const AuthProvider = ({ children }) => {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [personalOrganization, setPersonalOrganization] = useState(null);
 
   // Check if user is already logged in on mount
   useEffect(() => {
     // Check localStorage for existing session
     const savedUser = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user');
-    const savedPersonalOrg = localStorage.getItem('personal_organization');
 
     // A session from before the accounts server (a 'local_' token, no JWT)
     // is not valid any more: sign in again.
@@ -80,95 +95,56 @@ export const AuthProvider = ({ children }) => {
       if (!readUsers().some((u) => u.id === account.id)) { try { writeUser(account); } catch { /* full */ } }
       setUser(account);
       setProfile(account);
-      if (savedPersonalOrg) {
-        setPersonalOrganization(JSON.parse(savedPersonalOrg));
-      }
+      // the server's facts (2FA, password, provider) and the account's saved
+      // profile details (changed in another browser, tour done, ...)
+      Promise.all([authApi.profile(), authApi.prefs().catch(() => null)]).then(([a, prefs]) => {
+        const saved = prefs?.prefs?.[PROFILE_PREF]?.value;
+        const next = { ...account, ...pickExtras(saved || {}), account: accountFacts(a) };
+        try { writeUser(next); refreshSession(next); } catch { /* storage */ }
+        setUser((u) => (u?.id === account.id ? next : u));
+        setProfile((u) => (u?.id === account.id ? next : u));
+      }).catch(() => { /* offline: keep the stored copy */ });
     }
     setLoading(false);
   }, []);
 
-  const fetchProfile = async () => {
-    return user;
-  };
-
-  // Create personal organization for new user
-  const createPersonalOrganization = async (userId, userName) => {
-    console.log('Creating personal organization for user:', userId, userName);
-    
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    // Create personal organization object
-    const personalOrg = {
-      id: `org_personal_${userId}`,
-      name: `${userName || 'Personal'}'s Organization`,
-      type: 'personal',
-      owner_id: userId,
-      created_at: new Date().toISOString(),
-      is_personal: true,
-      can_delete: false,
-      can_rename: false,
-      description: 'Your personal workspace for individual projects'
-    };
-    
-    // Store in localStorage
-    const organizations = JSON.parse(localStorage.getItem('organizations') || '[]');
-    // Check if personal org already exists for this user
-    const existingOrg = organizations.find(org => org.id === personalOrg.id);
-    if (!existingOrg) {
-      organizations.push(personalOrg);
-      localStorage.setItem('organizations', JSON.stringify(organizations));
-    }
-    
-    // Store membership
-    const memberships = JSON.parse(localStorage.getItem('organization_memberships') || '[]');
-    const existingMembership = memberships.find(m => m.user_id === userId && m.organization_id === personalOrg.id);
-    if (!existingMembership) {
-      memberships.push({
-        user_id: userId,
-        organization_id: personalOrg.id,
-        role: 'owner',
-        joined_at: new Date().toISOString()
-      });
-      localStorage.setItem('organization_memberships', JSON.stringify(memberships));
-    }
-    
-    // Store personal organization separately for easy access
-    localStorage.setItem('personal_organization', JSON.stringify(personalOrg));
-    setPersonalOrganization(personalOrg);
-    
-    return { success: true, organization: personalOrg };
-  };
-
   // Tokens in hand: read the account from the server, match it to this
   // browser's local record (by email) and start the session.
+  // Name / username: server first. Other details: the account preference,
+  // else this browser's record (then copied up once).
   const completeSignIn = async (tokens, remember, extra = {}) => {
     setTokens(tokens, remember);
     const serverId = tokenUserId(tokens.access);
     let account = {};
     try { account = await authApi.profile(); } catch { /* profile optional */ }
+    let saved = null;
+    try { saved = (await authApi.prefs()).prefs?.[PROFILE_PREF]?.value || null; } catch { /* prefs optional */ }
     const email = account.email || extra.email || '';
     const local = findUser(email);
     const fullName = [account.first_name, account.last_name].filter(Boolean).join(' ');
     const u = {
-      profession: 'structural_engineer',
       avatar: null,
       created_at: new Date().toISOString(),
       ...(local || {}),
+      ...pickExtras(saved || {}),
       ...extra,
       id: local?.id || `user_srv_${serverId}`,
       server_id: serverId,
       email,
       username: account.username || local?.username || email.split('@')[0],
-      name: local?.name || extra.name || fullName || account.username || email.split('@')[0],
+      name: fullName || extra.name || local?.name || account.username || email.split('@')[0],
+      account: accountFacts(account),
     };
     writeUser(u);
+    await pullPrefs();   // this account's settings, load sets, theme and form drafts
     saveSession(u, remember);
     setUser(u);
     setProfile(u);
+    // the server learns a name it does not have yet (sign-up form, or an older browser record)
+    const realName = extra.name || local?.name;
+    if (!fullName && realName && realName !== u.username && realName !== email.split('@')[0]) authApi.updateProfile(splitName(realName)).catch(() => {});
+    if (!saved && Object.keys(pickExtras(u)).length) authApi.putPref(PROFILE_PREF, pickExtras(u)).catch(() => {});
     seedCommunityProfile(u);
-    const savedPersonalOrg = localStorage.getItem('personal_organization');
-    if (savedPersonalOrg) setPersonalOrganization(JSON.parse(savedPersonalOrg));
     return u;
   };
 
@@ -236,19 +212,17 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // userData: { name, email, username, password, profession }. The server
-  // emails a 6-digit code; the account works after verifyEmail().
+  // userData: { email, username, password, country } (the web frontend's
+  // register form). The server emails a 6-digit code; the account works after
+  // verifyEmail().
   const register = async (userData) => {
     setError(null);
     const email = userData.email.trim().toLowerCase();
     try {
-      await authApi.register({ email, username: userData.username.trim(), password: userData.password });
+      await authApi.register({ email, username: userData.username.trim(), password: userData.password, country: userData.country });
     } catch (e) {
       return { success: false, error: e.message, fields: e.fields };
     }
-    try {
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify({ email, name: userData.name, profession: userData.profession }));
-    } catch { /* storage blocked */ }
     return { success: true, verify: email };
   };
 
@@ -256,15 +230,8 @@ export const AuthProvider = ({ children }) => {
     const addr = email.trim().toLowerCase();
     try {
       const d = await authApi.verifyEmail(addr, code.trim());
-      let pending = {};
-      try {
-        const p = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
-        if (p?.email === addr) pending = { name: p.name, profession: p.profession };
-        sessionStorage.removeItem(PENDING_KEY);
-      } catch { /* none */ }
-      const isNew = !findUser(addr);
-      const u = await completeSignIn(d, true, { email: addr, ...pending });
-      if (isNew) await createPersonalOrganization(u.id, u.name);
+      // (the server makes the personal organisation when the account is created)
+      const u = await completeSignIn(d, true, { email: addr });
       return { success: true, user: u };
     } catch (e) {
       return { success: false, error: e.message };
@@ -279,10 +246,10 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     setUser(null);
     setProfile(null);
-    setPersonalOrganization(null);
     clearTokens();
     localStorage.removeItem('auth_user');
     sessionStorage.removeItem('auth_user');
+    clearLocalPrefs();   // kept on the server; back at the next sign-in
     // organisations / projects stay: they belong to this browser's accounts
   }, []);
 
@@ -305,41 +272,58 @@ export const AuthProvider = ({ children }) => {
     catch (e) { return { success: false, error: e.message }; }
   };
 
+  // Name / username / country go to the server account, the rest to the
+  // account preference; the browser record mirrors both. The email is the
+  // server's sign-in identity and is not changed here.
+  // -> { success, user } | { success: false, error, fields }
   const updateProfile = async (profileData) => {
     if (!user) return { success: false, error: 'Not signed in' };
-    const email = profileData.email?.trim();
-    if (email && email.toLowerCase() !== (user.email || '').toLowerCase()) {
-      const clash = findUser(email);
-      if (clash && clash.id !== user.id) return { success: false, error: 'Another account in this browser already uses that email.' };
-    }
-    const updatedProfile = { ...user, ...profileData, updated_at: new Date().toISOString() };
+    const { email: _email, ...data } = profileData;
+    const next = { ...user, ...data, updated_at: new Date().toISOString() };
+    const server = {};
+    if (data.name !== undefined && data.name.trim() !== (user.name || '')) Object.assign(server, splitName(data.name));
+    if (data.username !== undefined && data.username.trim() && data.username.trim() !== user.username) server.username = data.username.trim();
+    if (data.country !== undefined && data.country !== (user.account?.country || '')) server.country = data.country;
     try {
-      writeUser(updatedProfile);
-      refreshSession(updatedProfile);
+      if (Object.keys(server).length) {
+        const r = await authApi.updateProfile(server);
+        if (r?.profile) next.account = { ...user.account, ...accountFacts({ ...user.account, ...r.profile }) };
+      }
+      if (EXTRAS.some((k) => data[k] !== undefined && data[k] !== user[k])) await authApi.putPref(PROFILE_PREF, pickExtras(next));
+    } catch (e) {
+      return { success: false, error: e.message, fields: e.fields };
+    }
+    try {
+      writeUser(next);
+      refreshSession(next);
     } catch (e) {
       return { success: false, error: e.message };
     }
-    setProfile(updatedProfile);
-    setUser(updatedProfile);
-    return { success: true, user: updatedProfile };
+    setProfile(next);
+    setUser(next);
+    return { success: true, user: next };
   };
 
-  // Load user's organizations
-  const loadUserOrganizations = async (userId) => {
-    const organizations = JSON.parse(localStorage.getItem('organizations') || '[]');
-    const memberships = JSON.parse(localStorage.getItem('organization_memberships') || '[]');
-    const userMemberships = memberships.filter(m => m.user_id === userId);
-    const userOrgs = organizations.filter(org => 
-      userMemberships.some(m => m.organization_id === org.id)
-    );
-    
-    // Find personal organization
-    const personal = userOrgs.find(org => org.is_personal === true);
-    if (personal) {
-      setPersonalOrganization(personal);
-    }
-    
-    return userOrgs;
+  // Re-read the server facts (2FA on / off, password set) after a change.
+  const refreshAccount = useCallback(async () => {
+    let a;
+    try { a = await authApi.profile(); } catch (e) { return { success: false, error: e.message }; }
+    setUser((u) => {
+      if (!u) return u;
+      const next = { ...u, account: accountFacts(a) };
+      try { writeUser(next); refreshSession(next); } catch { /* storage */ }
+      setProfile(next);
+      return next;
+    });
+    return { success: true, account: a };
+  }, []);
+
+  // Deletes the server account, then this browser's record of it.
+  const deleteAccount = async () => {
+    try { await authApi.deleteAccount(); } catch (e) { return { success: false, error: e.message }; }
+    try { localStorage.setItem(USERS_KEY, JSON.stringify(readUsers().filter((u) => u.id !== user?.id))); } catch { /* storage */ }
+    await logout();
+    return { success: true };
   };
 
   const value = {
@@ -347,7 +331,6 @@ export const AuthProvider = ({ children }) => {
     profile,
     loading,
     error,
-    personalOrganization,
     login,
     verifyTwoFactor,
     loginWithGoogle,
@@ -358,9 +341,8 @@ export const AuthProvider = ({ children }) => {
     forgotPassword,
     resetPassword,
     updateProfile,
-    fetchProfile,
-    createPersonalOrganization,
-    loadUserOrganizations,
+    refreshAccount,
+    deleteAccount,
   };
 
   return (

@@ -4,7 +4,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
-import { FiX, FiMaximize2, FiCpu } from 'react-icons/fi'
+import { FiX, FiMaximize2 } from 'react-icons/fi'
+import CoDesignerBot from './CoDesignerBot'
+import { currentDesign } from './currentDesign'
 import CoDesignerChat from '../../pages/codesigner/CoDesignerChat'
 
 const KEY = 'codesigner_panel_conversation'
@@ -13,7 +15,10 @@ const readId = () => { try { return Number(sessionStorage.getItem(KEY)) || null 
 export default function CoDesignerPanel({ onClose }) {
   const [activeId, setActiveId] = useState(readId)
   // close when the page changes (e.g. Open report)
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
+  // the design on the page under the panel, read when the panel opens
+  const [handover] = useState(() => currentDesign(location))
   const openedOn = useRef(pathname)
   useEffect(() => { if (pathname !== openedOn.current) onClose() }, [pathname, onClose])
 
@@ -34,7 +39,7 @@ export default function CoDesignerPanel({ onClose }) {
         className="flex h-full w-full max-w-[30rem] flex-col border-l border-[#e2e8f0] bg-white shadow-2xl dark:border-[#334155] dark:bg-[#1f2937]">
         <header className="flex items-center justify-between gap-2 border-b border-[#e2e8f0] px-3 py-2 dark:border-[#334155]">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A] dark:text-white">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#0A2F44] text-white dark:bg-[#66a4c2] dark:text-[#0b1620]"><FiCpu size={15} /></span>
+            <CoDesignerBot size={30} still />
             Co-designer
           </h2>
           <div className="flex items-center gap-1">
@@ -45,7 +50,7 @@ export default function CoDesignerPanel({ onClose }) {
           </div>
         </header>
         <div className="min-h-0 flex-1">
-          <CoDesignerChat compact activeId={activeId} onOpen={open} />
+          <CoDesignerChat compact activeId={activeId} onOpen={open} handover={handover} />
         </div>
       </aside>
     </div>,

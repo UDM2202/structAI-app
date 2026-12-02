@@ -18,6 +18,7 @@ const CRUMB_PATHS = {
   'Projects': '/workspace/all/projects',
 };
 import UserMenu from '../ui/UserMenu';
+import CoDesignerBot from '../codesigner/CoDesignerBot'
 import CoDesignerPanel from '../codesigner/CoDesignerPanel';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useDesignMeta } from '../../contexts/DesignMetaContext';
@@ -30,7 +31,14 @@ const MainLayout = ({ children, currentModule, breadcrumb, designCode, analysisM
   const location = useLocation();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // back from a report opened in the panel ("Back to the Co-designer"): open it again
+  // (MainLayout stays mounted between element pages, so this reacts to the navigation)
   const [coDesignerOpen, setCoDesignerOpen] = useState(false);
+  useEffect(() => {
+    if (!location.state?.openCoDesigner) return;
+    Promise.resolve().then(() => setCoDesignerOpen(true));
+    navigate(location.pathname + location.search, { replace: true, state: { ...location.state, openCoDesigner: false } });
+  }, [location.state, location.pathname, location.search, navigate]);
   const [openMenus, setOpenMenus] = useState({ slab: true });
 
   // Explicit props (if a route ever passes them) win; otherwise fall back
@@ -316,7 +324,7 @@ const MainLayout = ({ children, currentModule, breadcrumb, designCode, analysisM
                 <button type="button" onClick={() => setCoDesignerOpen(true)} title="Co-designer" aria-label="Open the Co-designer"
                   aria-expanded={coDesignerOpen} data-codesigner-toggle
                   className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-[#0A2F44] hover:bg-[#e6f0f5] dark:text-[#66a4c2] dark:hover:bg-[#1e3a4a] transition-colors cursor-pointer">
-                  <FiCpu className="text-base" />
+                  <CoDesignerBot size={24} still />
                   <span className="hidden sm:inline font-medium">Co-designer</span>
                 </button>
                 <button onClick={toggleDarkMode} className="p-1.5 rounded-lg hover:bg-[#f3f4f6] dark:hover:bg-[#374151] transition-colors cursor-pointer">

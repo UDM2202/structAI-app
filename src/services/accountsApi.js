@@ -123,13 +123,14 @@ export async function request(path, { method = 'GET', body, auth = true, query, 
     }
   }
   const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;   // file uploads: the browser sets the boundary
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const t = auth ? getTokens() : null;
   if (t?.access) headers.Authorization = `Bearer ${t.access}`;
 
   let res;
   try {
-    res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(url, { method, headers, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError('Cannot reach the Sphere Design Hub server. Check your connection and try again.', { status: 0 });
   }
@@ -157,12 +158,25 @@ export async function request(path, { method = 'GET', body, auth = true, query, 
 export const authApi = {
   login: (identifier, password) => request('/api/auth/login/', { method: 'POST', auth: false, body: { identifier, password } }),
   verify2fa: (pending_token, code) => request('/api/auth/2fa/login-verify/', { method: 'POST', auth: false, body: { pending_token, code } }),
-  register: ({ email, username, password }) => request('/api/auth/register/', { method: 'POST', auth: false, body: { email, username, password } }),
+  register: ({ email, username, password, country }) => request('/api/auth/register/', { method: 'POST', auth: false, body: { email, username, password, country } }),
   verifyEmail: (email, code) => request('/api/auth/verify-email/', { method: 'POST', auth: false, body: { email, code } }),
   resendOtp: (email) => request('/api/auth/resend-otp/', { method: 'POST', auth: false, body: { email } }),
   forgotPassword: (email) => request('/api/auth/forgot-password/', { method: 'POST', auth: false, body: { email } }),
   resetPassword: (email, code, new_password) => request('/api/auth/reset-password/', { method: 'POST', auth: false, body: { email, code, new_password } }),
-  profile: () => request('/api/auth/profile/'),
+  profile: () => request('/api/auth/profile/'),   // { email, username, first_name, last_name, country, auth_provider, email_verified, two_factor_enabled, has_password, bio, avatar }
+  updateProfile: (data) => request('/api/auth/profile/update/', { method: 'PATCH', body: data }), // { username, first_name, last_name, country, bio } -> { profile }
+  changePassword: (old_password, new_password) => request('/api/auth/change-password/', { method: 'POST', body: { old_password, new_password } }),
+  setPassword: (password) => request('/api/auth/set-password/', { method: 'POST', body: { password } }),   // accounts made with Google
+  // two-step verification: setup -> { uri, secret_key }; verify(code) -> { recovery_codes } (turns it on)
+  twoFactorSetup: () => request('/api/auth/2fa/setup/', { method: 'POST' }),
+  twoFactorVerify: (code) => request('/api/auth/2fa/verify/', { method: 'POST', body: { code } }),
+  twoFactorDisable: () => request('/api/auth/2fa/disable/', { method: 'POST' }),
+  recoveryCodes: () => request('/api/auth/2fa/recovery-codes/'),
+  newRecoveryCodes: () => request('/api/auth/2fa/recovery-codes/', { method: 'POST' }),
+  deleteAccount: () => request('/api/auth/delete-account/', { method: 'DELETE' }),
+  // one account-wide preference (same store as utils/userPrefs.js)
+  prefs: () => request('/api/auth/prefs/'),
+  putPref: (key, value) => request(`/api/auth/prefs/${key}/`, { method: 'PUT', body: { value, updated_at: new Date().toISOString() } }),
   // Google: start -> popup to Google -> API callback -> poll status (one-time)
   googleStart: () => request('/api/auth/social/google/start/', { auth: false, query: { client: 'web' } }),
   googleStatus: (sessionId) => request(`/api/auth/social/google/status/${sessionId}/`, { auth: false }),
@@ -182,8 +196,86 @@ export const coDesignerApi = {
   targets: () => request(`${CD}/task-targets/`),
 };
 
+// ----------------------------------------------------------- organisations
+// The server is the record (utils/orgSync.js keeps the browser copy in step).
+// Members are addressed by server user id; invitations by their uuid.
+const O = '/api/organizations';
+export const orgApi = {
+  list: () => request(`${O}/screen/`),                                  // { your_organizations, member_organizations, external_organizations }
+  members: (id) => request(`${O}/detail/${id}/`, { query: { tab: 'members' } }), // { base, data: { members, pending_invites, pending_transfer } }
+  create: (name, description) => request(`${O}/`, { method: 'POST', body: { name, description } }), // -> { id, name }
+  update: (id, data) => request(`${O}/${id}/update/`, { method: 'PATCH', body: data }),
+  remove: (id) => request(`${O}/${id}/update/`, { method: 'DELETE' }),
+  // the web frontend invites registered accounts only: checked here first
+  verifyUser: (email) => request('/api/auth/verify-user/', { method: 'POST', body: { email } }), // { exists, user: { id, username, email } } | { exists: false, message }
+  invite: (id, email, role) => request(`${O}/${id}/invite/`, { method: 'POST', body: { email, role } }),
+  cancelInvite: (id, inviteId) => request(`${O}/${id}/invites/${inviteId}/cancel/`, { method: 'POST' }),
+  // what is waiting for the signed-in user, as the web frontend reads it: unanswered
+  // invitation / ownership-transfer notifications (project ones too; filtered by entity)
+  inviteNotifications: () => request('/api/notifications/invites/'),  // [{ action_type invite|transfer, entity organization|project, invite_id, transfer_id, title, actor, created_at }]
+  inviteDetail: (inviteId) => request(`${O}/invites/${inviteId}/`),     // { organization_name, role_offered, invited_by, project_count, status }
+  respondInvite: (inviteId, action) => request(`${O}/invites/${inviteId}/respond/`, { method: 'POST', body: { action } }),
+  changeRole: (id, userId, role) => request(`${O}/${id}/members/${userId}/change-role/`, { method: 'POST', body: { role } }),
+  removeMember: (id, userId) => request(`${O}/${id}/members/${userId}/remove/`, { method: 'DELETE' }),
+  leave: (id) => request(`${O}/${id}/leave/`, { method: 'POST' }),
+  requestTransfer: (id, userId) => request(`${O}/${id}/transfer/`, { method: 'POST', body: { user_id: userId } }),
+  cancelTransfer: (transferId) => request(`${O}/transfers/${transferId}/cancel/`, { method: 'POST' }),
+  respondTransfer: (transferId, action) => request(`${O}/transfers/${transferId}/respond/`, { method: 'POST', body: { action } }),
+  audit: (id) => request(`${O}/${id}/app-audit/`),                      // { entries } (Owner/Admin: all; others: their own / naming them)
+  logAudit: (id, entry) => request(`${O}/${id}/app-audit/`, { method: 'POST', body: entry }), // { action, target, detail }
+};
+
+// ---------------------------------------------------------------- projects
+// Projects and the designs saved in them (API apps/projects/app_api.py, the
+// app's access rules). utils/projectStore.js keeps the browser copy in step.
+const P = '/api/projects/app';
+export const projectApi = {
+  // project discussions: channels with messages I have not read (notification bell)
+  chatUnread: () => request(`${P}/chat/unread/`),   // { channels: [{ channel, project: {id, name}, unread, mentioned, last }] }
+  list: () => request(`${P}/`),                                       // { projects: [...] }
+  create: (data) => request(`${P}/`, { method: 'POST', body: data }),  // { name, organization|null, location, description, building_type, app_meta }
+  update: (id, data) => request(`${P}/${id}/`, { method: 'PATCH', body: data }),
+  remove: (id) => request(`${P}/${id}/`, { method: 'DELETE' }),
+  move: (id, organization) => request(`${P}/${id}/move/`, { method: 'POST', body: { organization } }),
+  designs: (project) => request(`${P}/designs/`, { query: { project } }), // { designs: [...] } without state
+  design: (id) => request(`${P}/designs/${id}/`),                       // with state
+  saveDesign: (data) => request(`${P}/designs/`, { method: 'POST', body: data }),   // project null = a quick design
+  moveDesign: (id, project) => request(`${P}/designs/${id}/`, { method: 'PATCH', body: { project } }), // project null = to Quick Design
+  deleteDesign: (id) => request(`${P}/designs/${id}/`, { method: 'DELETE' }),
+  review: (id, body) => request(`${P}/designs/${id}/review/`, { method: 'POST', body }),   // { action, person, note }
+};
+
+// ------------------------------------------------- external designs (SDH Sync)
+// The web page (pages/external/ExternalDesignPage.jsx), on the same endpoints
+// as the struct-design-hub-web frontend (API apps/results). External designs are
+// DesignResults with source "external"; each row carries agent_status
+// (running | stopped, for this user) and permissions { can_open, can_download,
+// can_sync, can_delete, can_rename, can_stop }. The SDH Sync desktop companion
+// talks to the agent endpoints itself.
+export const externalApi = {
+  quick: () => request('/api/quick-results/'),                         // { results: [...] } (my quick work, internal + external)
+  projectWork: (projectId) => request(`/api/projects/${projectId}/work/`), // { users: [{ user, role, files: [...] }], can_create }
+  create: (name, software, project) => request('/api/external/create/', { method: 'POST', body: { name, software, project } }), // { result_id, name, software, message }
+  open: (id) => request(`/api/external/open/${id}/`, { method: 'POST' }),   // { message: "Opening in SDH Sync" | "Already running" }
+  stop: (id) => request('/api/external/stop/', { method: 'POST', body: { result_id: id } }),
+  download: (id) => request(`/api/external/download/${id}/`),               // { file_url, software, resource_type, name }; 404 = no file yet
+  rename: (id, name) => request(`/api/results/${id}/`, { method: 'PATCH', body: { name } }),
+  remove: (id) => request(`/api/results/${id}/`, { method: 'DELETE' }),
+  // the same upload SDH Sync makes: a ZIP package and its SHA-256 (unchanged packages are skipped)
+  upload: (id, file, hash) => {
+    const form = new FormData();
+    form.append('result_id', String(id));
+    form.append('file', file);
+    form.append('hash', hash);
+    return request('/api/external/sync/', { method: 'POST', body: form });
+  },
+};
+
 // --------------------------------------------------------------- community
 const C = '/api/community';
+/** Fired after a connection is asked for, accepted, ignored or removed. */
+export const NETWORK_EVENT = 'community-network';
+const networkChanged = (p) => p.then((r) => { window.dispatchEvent(new Event(NETWORK_EVENT)); return r; });
 export const communityApi = {
   me: () => request(`${C}/me/`),
   myProfile: () => request(`${C}/me/profile/`),
@@ -201,6 +293,15 @@ export const communityApi = {
   updatePost: (id, data) => request(`${C}/posts/${id}/`, { method: 'PATCH', body: data }),
   deletePost: (id) => request(`${C}/posts/${id}/`, { method: 'DELETE' }),
   votePost: (id, on) => request(`${C}/posts/${id}/vote/`, { method: on ? 'POST' : 'DELETE' }),
+  // reaction: like | celebrate | insightful | support; null removes it
+  react: (id, reaction) => request(`${C}/posts/${id}/vote/`, reaction ? { method: 'POST', body: { reaction } } : { method: 'DELETE' }),
+  // professional network
+  network: () => request(`${C}/network/`),                         // { connections, received, sent }
+  suggestions: (limit) => request(`${C}/network/suggestions/`, { query: { limit } }),
+  // (each change tells the notification bell to re-read the invitations)
+  connect: (username, message) => networkChanged(request(`${C}/network/${encodeURIComponent(username)}/`, { method: 'POST', body: { message } })),
+  acceptConnection: (username) => networkChanged(request(`${C}/network/${encodeURIComponent(username)}/accept/`, { method: 'POST' })),
+  removeConnection: (username) => networkChanged(request(`${C}/network/${encodeURIComponent(username)}/`, { method: 'DELETE' })),
   accept: (id, comment) => request(`${C}/posts/${id}/accept/`, { method: 'POST', body: { comment } }),
   comments: (id) => request(`${C}/posts/${id}/comments/`),
   addComment: (id, body, parent) => request(`${C}/posts/${id}/comments/`, { method: 'POST', body: { body, parent } }),

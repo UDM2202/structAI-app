@@ -1,7 +1,7 @@
 // /community/u/:username -- public engineer profile: follow, their posts and
 // shared designs, followers / following. Your own profile can be edited here.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { FiArrowLeft, FiEdit2, FiUserPlus, FiUserCheck, FiShield, FiMapPin, FiBriefcase, FiAward } from 'react-icons/fi'
 import AccountLayout from '../../components/layout/AccountLayout'
 import { useAuth } from '../../contexts/AuthContext'
@@ -10,6 +10,8 @@ import { ELEMENTS } from '../../utils/savedDesigns'
 import { Panel, Btn, Field, TextInput, TextArea, Notice, Modal, Empty } from '../org/orgUi'
 import { Avatar, KindBadge, RichText } from './communityUi'
 import { STATUS_CLS, timeAgo } from './community'
+import { ConnectButton, LocationEditor } from './feedUi'
+import { placeLabel } from './location'
 
 const TABS = [
   { key: 'posts', label: 'Posts' },
@@ -23,7 +25,9 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState('posts')
-  const [editing, setEditing] = useState(false)
+  // "Edit profile and location" on the feed opens the editor (?edit=1)
+  const [params] = useSearchParams()
+  const [editing, setEditing] = useState(params.get('edit') === '1')
 
   const load = useCallback(() => {
     communityApi.profile(username).then((p) => { setProfile(p); setError('') })
@@ -51,7 +55,7 @@ export default function ProfilePage() {
   const facts = [
     [FiBriefcase, [profile.headline, profile.company].filter(Boolean).join(' · ')],
     [FiAward, profile.qualifications],
-    [FiMapPin, profile.location],
+    [FiMapPin, placeLabel(profile.city, profile.country_code) || profile.location],
   ].filter(([, v]) => v)
 
   return (
@@ -75,16 +79,22 @@ export default function ProfilePage() {
                 {facts.map(([icon, v], i) => { const Icon = icon; return <li key={i} className="flex items-center gap-1.5"><Icon className="flex-shrink-0" /> {v}</li> })}
               </ul>
               <dl className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-[#64748b]">
-                {[['Posts', profile.post_count], ['Designs', profile.design_count], ['Followers', profile.follower_count], ['Following', profile.following_count]].map(([k, v]) => (
+                {[['Connections', profile.connection_count ?? 0], ['Posts', profile.post_count], ['Designs', profile.design_count], ['Followers', profile.follower_count], ['Following', profile.following_count]].map(([k, v]) => (
                   <div key={k}><dt className="inline">{k} </dt><dd className="inline font-semibold text-[#0F172A] dark:text-white">{v}</dd></div>
                 ))}
               </dl>
             </div>
             {profile.is_self
               ? <Btn onClick={() => setEditing(true)}><FiEdit2 /> Edit profile</Btn>
-              : <Btn variant={profile.is_following ? 'secondary' : 'primary'} onClick={toggleFollow}>
-                  {profile.is_following ? <><FiUserCheck /> Following</> : <><FiUserPlus /> Follow</>}
-                </Btn>}
+              : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ConnectButton person={{ username: profile.username, connection: profile.connection }} size="md"
+                    onChange={(c) => setProfile((p) => ({ ...p, connection: c }))} />
+                  <Btn variant="secondary" onClick={toggleFollow}>
+                    {profile.is_following ? <><FiUserCheck /> Following</> : <><FiUserPlus /> Follow</>}
+                  </Btn>
+                </div>
+              )}
           </div>
           {profile.about && <div className="mt-4 border-t border-[#e2e8f0] pt-3 dark:border-[#334155]"><RichText text={profile.about} /></div>}
         </Panel>
@@ -101,7 +111,7 @@ export default function ProfilePage() {
           ? <UserPosts key={tab} username={username} designs={tab === 'designs'} />
           : <PeopleList key={tab} username={username} direction={tab} />}
       </div>
-      {editing && <EditProfile profile={profile} onClose={() => setEditing(false)} onSaved={(p) => { setProfile(p); setEditing(false) }} />}
+      {editing && profile.is_self && <EditProfile profile={profile} onClose={() => setEditing(false)} onSaved={(p) => { setProfile(p); setEditing(false) }} />}
     </AccountLayout>
   )
 }
@@ -161,12 +171,13 @@ const FIELDS = [
   ['headline', 'Job title', 120],
   ['company', 'Company', 120],
   ['qualifications', 'Qualifications', 160],
-  ['location', 'Location', 120],
 ]
 
 function EditProfile({ profile, onClose, onSaved }) {
   const { user } = useAuth()
   const [form, setForm] = useState(() => Object.fromEntries([...FIELDS.map(([k]) => [k, profile[k] || '']), ['about', profile.about || ''], ['avatar', profile.avatar || '']]))
+  // where you work: the feed and "people near you" use it
+  const [place, setPlace] = useState({ city: profile.city || '', country_code: profile.country_code || '', latitude: profile.latitude ?? null, longitude: profile.longitude ?? null })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
@@ -179,7 +190,6 @@ function EditProfile({ profile, onClose, onSaved }) {
     headline: user?.job_title || user?.jobTitle || f.headline,
     company: user?.company || f.company,
     qualifications: user?.qualifications || f.qualifications,
-    location: user?.location || f.location,
     about: user?.about || user?.bio || f.about,
     avatar: user?.avatar || f.avatar,
   }))
@@ -201,7 +211,8 @@ function EditProfile({ profile, onClose, onSaved }) {
 
   const save = async () => {
     setBusy(true); setError('')
-    try { onSaved(await communityApi.updateMyProfile(form)) } catch (e) { setError(e.message); setBusy(false) }
+    const where = { ...place, city: place.city.trim(), location: placeLabel(place.city.trim(), place.country_code) }
+    try { onSaved(await communityApi.updateMyProfile({ ...form, ...where })) } catch (e) { setError(e.message); setBusy(false) }
   }
 
   return (
@@ -222,6 +233,10 @@ function EditProfile({ profile, onClose, onSaved }) {
         {FIELDS.map(([k, label, max]) => (
           <Field key={k} label={label}><TextInput value={form[k]} onChange={set(k)} maxLength={max} /></Field>
         ))}
+      </div>
+      <div>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#475569] dark:text-[#94a3b8]">Location</p>
+        <LocationEditor value={place} onChange={setPlace} />
       </div>
       <Field label="About" hint={`${form.about.length} / 2000`}><TextArea rows={4} value={form.about} onChange={set('about')} maxLength={2000} /></Field>
     </Modal>

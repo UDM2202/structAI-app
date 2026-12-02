@@ -1,211 +1,227 @@
-// /community -- discussions, the shared-designs gallery, the feed of people
-// you follow and your activity. Data: the accounts server (/api/community/).
-import React, { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { FiSearch, FiPlus, FiMessageSquare, FiCheckCircle, FiShield, FiUsers, FiLayers, FiBell, FiAlertTriangle } from 'react-icons/fi'
+// /community -- the professional feed. Posts are ranked by your network and by
+// where you are (API apps/community/network.py): For you, Near you, your
+// country, Everywhere, My network. Left: your profile card; right: people near
+// you to connect with, and topics. Data: the accounts server (/api/community/).
+import React, { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { FiSearch, FiShield, FiUsers, FiBell, FiAlertTriangle, FiMapPin, FiGlobe, FiCompass, FiStar, FiEdit2, FiFlag } from 'react-icons/fi'
 import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
 import { communityApi } from '../../services/accountsApi'
-import { ELEMENTS } from '../../utils/savedDesigns'
-import { Panel, Btn, TextInput, Empty, Notice } from '../org/orgUi'
-import { KindBadge, TagChip, AuthorLine, Avatar } from './communityUi'
-import { STATUS_CLS, timeAgo, useCommunityMe } from './community'
+import { Panel, Empty, Notice } from '../org/orgUi'
+import { TagChip, Avatar } from './communityUi'
+import { timeAgo, useCommunityMe, CARD } from './community'
+import { PostCard, Composer, PersonRow, LocationEditor } from './feedUi'
+import { countryName, placeLabel } from './location'
 
-const TABS = [
-  { key: 'posts', label: 'Discussions', icon: FiMessageSquare },
-  { key: 'designs', label: 'Shared designs', icon: FiLayers },
-  { key: 'following', label: 'Following', icon: FiUsers },
-  { key: 'activity', label: 'Activity', icon: FiBell },
-]
-const SORTS = [
-  { value: 'new', label: 'Newest' },
-  { value: 'active', label: 'Recently active' },
-  { value: 'top', label: 'Most upvoted' },
-  { value: 'unanswered', label: 'Unanswered questions' },
-]
 const KINDS = [
-  { value: 'posts', label: 'Questions & discussions' },
+  { value: '', label: 'All posts' },
+  { value: 'update', label: 'Updates' },
   { value: 'question', label: 'Questions' },
+  { value: 'design', label: 'Shared designs' },
   { value: 'discussion', label: 'Discussions' },
 ]
 
 export default function CommunityHome() {
   const [params, setParams] = useSearchParams()
-  const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'posts'
-  const tag = params.get('tag') || ''
   const [me] = useCommunityMe()
+  const [profile, setProfile] = useState(null)
   const [tags, setTags] = useState([])
+  const [network, setNetwork] = useState(null)
+  const loadProfile = useCallback(() => communityApi.myProfile().then(setProfile).catch(() => setProfile(null)), [])
+  useEffect(() => {
+    loadProfile()
+    communityApi.tags().then(setTags).catch(() => setTags([]))
+    communityApi.network().then(setNetwork).catch(() => setNetwork(null))
+  }, [loadProfile])
 
-  useEffect(() => { communityApi.tags().then(setTags).catch(() => setTags([])) }, [])
-
+  const hasPlace = !!(profile && (profile.city || profile.country_code))
+  const feeds = [
+    { key: 'for_you', label: 'For you', icon: FiStar },
+    { key: 'near', label: profile?.city ? `Near ${profile.city}` : 'Near you', icon: FiMapPin, needsPlace: true },
+    { key: 'country', label: profile?.country_code ? countryName(profile.country_code) : 'Your country', icon: FiCompass, needsPlace: true },
+    { key: 'everywhere', label: 'Everywhere', icon: FiGlobe },
+    { key: 'network', label: 'My network', icon: FiUsers },
+  ]
+  const tab = params.get('tab') === 'activity' ? 'activity' : null
+  const feed = feeds.some((f) => f.key === params.get('feed')) ? params.get('feed') : 'for_you'
   const set = (patch) => {
     const next = new URLSearchParams(params)
     for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k) }
     setParams(next, { replace: true })
   }
+  const canWrite = !me?.is_banned
 
   return (
-    <AccountLayout title="Community" subtitle="Ask, answer and share designs with other engineers">
-      <div className="space-y-4 p-4 sm:p-8">
-        {me?.is_banned && (
-          <Notice tone="error">Your community account is suspended{me.banned_reason ? `: ${me.banned_reason}` : ''}. You can read, but not post, reply or vote.</Notice>
-        )}
+    <AccountLayout title="Community" subtitle="Engineers near you and in your network">
+      <div className="mx-auto grid max-w-[96rem] grid-cols-1 gap-5 p-4 sm:p-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start 2xl:grid-cols-[17rem_minmax(0,1fr)_20rem]">
+        {/* left: you */}
+        <aside className="space-y-4 lg:col-start-1 lg:row-start-1 2xl:sticky 2xl:top-4">
+          <ProfileCard profile={profile} network={network} me={me} onActivity={() => set({ tab: 'activity' })} />
+        </aside>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Community sections" className="flex flex-wrap gap-1 border-b border-[#e2e8f0] dark:border-[#334155]">
-            {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
-                onClick={() => set({ tab: t.key === 'posts' ? '' : t.key, sort: '', kind: '', q: '', element: '' })}
-                className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] ${tab === t.key
-                  ? 'border-[#0A2F44] text-[#0A2F44] dark:border-[#66a4c2] dark:text-[#66a4c2]'
-                  : 'border-transparent text-[#64748b] hover:text-[#0F172A] dark:text-[#94a3b8] dark:hover:text-white'}`}>
-                <t.icon /> {t.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {me?.is_moderator && (
-              <Link to="/community/moderation">
-                <Btn size="sm"><FiShield /> Moderation{me.open_reports ? ` · ${me.open_reports}` : ''}</Btn>
-              </Link>
-            )}
-            {!me?.is_banned && (
-              <>
-                <Link to="/community/new?kind=design"><Btn size="sm"><FiLayers /> Share a design</Btn></Link>
-                <Link to="/community/new"><Btn variant="primary" size="sm"><FiPlus /> New post</Btn></Link>
-              </>
-            )}
-          </div>
-        </div>
+        {/* centre: the feed */}
+        <main className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {me?.is_banned && <Notice tone="error">Your community account is suspended{me.banned_reason ? `: ${me.banned_reason}` : ''}. You can read, but not post, comment or react.</Notice>}
+          {tab === 'activity' ? (
+            <>
+              <button type="button" onClick={() => set({ tab: '' })} className="text-sm font-medium text-[#0A2F44] hover:underline dark:text-[#66a4c2]">← Back to the feed</button>
+              <ActivityList />
+            </>
+          ) : (
+            <>
+              {profile && !hasPlace && <SetLocation profile={profile} onSaved={setProfile} />}
+              {canWrite && profile && <Composer me={profile} place={placeLabel(profile.city, profile.country_code)} onPosted={() => set({ feed: feed === 'for_you' ? '' : feed, r: String(Date.now()) })} />}
+              <FeedTabs feeds={feeds} feed={feed} hasPlace={hasPlace} onPick={(k) => set({ feed: k === 'for_you' ? '' : k })} />
+              <Feed key={`${feed}:${params.get('kind') || ''}:${params.get('tag') || ''}:${params.get('q') || ''}:${params.get('r') || ''}`}
+                feed={feed} params={params} set={set} canWrite={canWrite} hasPlace={hasPlace} />
+            </>
+          )}
+        </main>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_18rem]">
-          <div className="min-w-0">
-            {tab === 'activity' ? <ActivityList />
-              : <PostList key={`${tab}:${tag}`}tab={tab} params={params} set={set} tags={tags} />}
-          </div>
-          <aside className="space-y-4">
-            <Panel index="T" title="Topics" bodyClass="p-3">
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map((t) => (
-                  <TagChip key={t.slug} tag={t} active={tag === t.slug}
-                    onClick={() => set({ tag: tag === t.slug ? '' : t.slug, tab: tab === 'activity' ? '' : params.get('tab') })} />
-                ))}
-              </div>
-            </Panel>
-            <PeoplePanel />
-            <Panel index="i" title="House rules" bodyClass="p-3 text-xs leading-relaxed text-[#475569] dark:text-[#94a3b8]">
-              <ul className="list-disc space-y-1 pl-4">
-                <li>Answers here are peer opinions, not checked designs. The engineer of record stays responsible.</li>
-                <li>Do not post client names, drawings or project data you may not share.</li>
-                <li>Be specific: code clause, element, loads and what you already tried.</li>
-                <li>Use <strong>Report</strong> on anything spammy, abusive or unsafe.</li>
-              </ul>
-            </Panel>
-          </aside>
-        </div>
+        {/* right: people near you, topics */}
+        <aside className="space-y-4 lg:col-start-1 lg:row-start-2 2xl:col-start-3 2xl:row-span-2 2xl:row-start-1 2xl:sticky 2xl:top-4">
+          <Suggestions key={`${profile?.city || ''}|${profile?.country_code || ''}`} />
+          <Panel index="#" title="Topics" bodyClass="p-3">
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <TagChip key={t.slug} tag={t} active={params.get('tag') === t.slug}
+                  onClick={() => set({ tag: params.get('tag') === t.slug ? '' : t.slug, tab: '' })} />
+              ))}
+            </div>
+          </Panel>
+          <p className="px-1 text-[11px] leading-relaxed text-[#94a3b8]">
+            Posts are peer opinions, not checked designs; the engineer of record stays responsible. Do not share client data you may not share. Use Report on anything spammy, abusive or unsafe.
+          </p>
+        </aside>
       </div>
     </AccountLayout>
   )
 }
 
-function PostList({ tab, params, set, tags }) {
-  const designs = tab === 'designs'
-  const sort = params.get('sort') || (designs ? 'new' : 'active')
-  const kind = params.get('kind') || 'posts'
-  const element = params.get('element') || ''
-  const tag = params.get('tag') || ''
-  const [q, setQ] = useState(params.get('q') || '')
-  const [page, setPage] = useState(1)
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-
-  const query = useMemo(() => ({
-    kind: designs ? 'design' : kind,
-    sort: designs && sort === 'unanswered' ? 'new' : sort,
-    tag, element: designs ? element : '', q: params.get('q') || '',
-    feed: tab === 'following' ? 'following' : '', page,
-  }), [designs, kind, sort, tag, element, params, tab, page])
-
-  useEffect(() => {
-    let live = true
-    communityApi.posts(query)
-      .then((d) => { if (live) { setData(d); setError('') } })
-      .catch((e) => { if (live) setError(e.message) })
-    return () => { live = false }
-  }, [query])
-
-  const tagName = tags.find((t) => t.slug === tag)?.name
-  const loading = !data && !error
-  const elementOpts = [{ value: '', label: 'All elements' }, ...Object.entries(ELEMENTS).map(([k, v]) => ({ value: k, label: v.label }))]
-
+function ProfileCard({ profile, network, me, onActivity }) {
+  if (!profile) return <div className={`${CARD} h-48 animate-pulse`} />
+  const invites = network?.received?.length || 0
   return (
-    <Panel index={designs ? '02' : tab === 'following' ? '03' : '01'}
-      title={`${designs ? 'Shared designs' : tab === 'following' ? 'From people you follow' : 'Discussions'}${data ? ` · ${data.count}` : ''}${tagName ? ` · ${tagName}` : ''}`}
-      bodyClass="">
-      <form className="grid grid-cols-1 gap-2 border-b border-[#e2e8f0] p-3 dark:border-[#334155] md:grid-cols-[1fr_13rem_12rem]"
-        onSubmit={(e) => { e.preventDefault(); setPage(1); set({ q: q.trim() }) }}>
-        <div className="relative">
-          <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" />
-          <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={designs ? 'Search shared designs' : 'Search titles and posts'} className="pl-9" aria-label="Search the community" />
-        </div>
-        {designs
-          ? <Dropdown value={element} onChange={(v) => { setPage(1); set({ element: v }) }} options={elementOpts} />
-          : <Dropdown value={kind} onChange={(v) => { setPage(1); set({ kind: v === 'posts' ? '' : v }) }} options={KINDS} />}
-        <Dropdown value={sort} onChange={(v) => { setPage(1); set({ sort: v }) }} options={designs ? SORTS.slice(0, 3) : SORTS} />
-      </form>
-
-      {error && <div className="p-3"><Notice tone="error">{error}</Notice></div>}
-      {loading && <Empty>Loading…</Empty>}
-      {data && data.results.length === 0 && (
-        <div className="px-4 py-10 text-center">
-          <Empty>{tab === 'following' ? 'Nothing yet from people you follow' : 'Nothing here yet'}</Empty>
-          {tab === 'following'
-            ? <p className="text-xs text-[#64748b]">Follow engineers from their profile to see their posts and designs here.</p>
-            : <Link to={designs ? '/community/new?kind=design' : '/community/new'}><Btn variant="primary">{designs ? 'Share the first design' : 'Start the first discussion'}</Btn></Link>}
-        </div>
-      )}
-      {data && data.results.length > 0 && (
-        <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">
-          {data.results.map((p) => <PostRow key={p.id} post={p} />)}
-        </ul>
-      )}
-      {data && (data.next || data.previous) && (
-        <div className="flex items-center justify-between border-t border-[#e2e8f0] px-4 py-2 dark:border-[#334155]">
-          <Btn size="sm" disabled={!data.previous} onClick={() => setPage((n) => n - 1)}>Previous</Btn>
-          <span className="font-mono text-xs text-[#64748b]">Page {page} of {Math.max(1, Math.ceil(data.count / 20))}</span>
-          <Btn size="sm" disabled={!data.next} onClick={() => setPage((n) => n + 1)}>Next</Btn>
-        </div>
-      )}
-    </Panel>
+    <div className={`${CARD} overflow-hidden`} data-profile-card>
+      <div className="h-14 bg-gradient-to-r from-[#0A2F44] to-[#1c4f6b] dark:from-[#132b3a] dark:to-[#1e3a4a]" />
+      <div className="-mt-8 px-4 pb-4">
+        <Link to={`/community/u/${encodeURIComponent(profile.username)}`} className="inline-block rounded-full ring-4 ring-white dark:ring-[#1f2937]"><Avatar person={profile} size="lg" /></Link>
+        <Link to={`/community/u/${encodeURIComponent(profile.username)}`} className="mt-2 block text-base font-semibold text-[#0F172A] hover:underline dark:text-white">{profile.display_name || profile.username}</Link>
+        {profile.headline && <p className="text-xs text-[#64748b] dark:text-[#94a3b8]">{profile.headline}</p>}
+        {placeLabel(profile.city, profile.country_code) && <p className="mt-1 flex items-center gap-1 text-xs text-[#94a3b8]"><FiMapPin /> {placeLabel(profile.city, profile.country_code)}</p>}
+      </div>
+      <div className="divide-y divide-[#e2e8f0] border-t border-[#e2e8f0] text-sm dark:divide-[#334155] dark:border-[#334155]">
+        <Link to="/community/network" className="flex items-center justify-between px-4 py-2.5 hover:bg-[#f8fafc] dark:hover:bg-[#172030]">
+          <span className="text-[#475569] dark:text-[#cbd5e1]">Connections</span>
+          <span className="font-semibold text-[#0A2F44] dark:text-[#66a4c2]">{profile.connection_count ?? 0}</span>
+        </Link>
+        <Link to="/community/network" className="flex items-center justify-between px-4 py-2.5 hover:bg-[#f8fafc] dark:hover:bg-[#172030]" data-invitations>
+          <span className="text-[#475569] dark:text-[#cbd5e1]">Invitations</span>
+          {invites > 0 ? <span className="rounded-full bg-red-500 px-2 text-xs font-semibold text-white">{invites}</span> : <span className="text-[#94a3b8]">0</span>}
+        </Link>
+        <button type="button" onClick={onActivity} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[#475569] hover:bg-[#f8fafc] dark:text-[#cbd5e1] dark:hover:bg-[#172030]"><FiBell /> Activity</button>
+        <Link to={`/community/u/${encodeURIComponent(profile.username)}?edit=1`} className="flex items-center gap-2 px-4 py-2.5 text-[#475569] hover:bg-[#f8fafc] dark:text-[#cbd5e1] dark:hover:bg-[#172030]"><FiEdit2 /> Edit profile and location</Link>
+        {me?.is_moderator && <Link to="/community/moderation" className="flex items-center gap-2 px-4 py-2.5 text-amber-700 hover:bg-[#f8fafc] dark:text-amber-400 dark:hover:bg-[#172030]"><FiShield /> Moderation{me.open_reports ? ` · ${me.open_reports}` : ''}</Link>}
+      </div>
+    </div>
   )
 }
 
-function PostRow({ post }) {
-  const d = post.design
+function SetLocation({ profile, onSaved }) {
+  const [value, setValue] = useState({ city: profile.city || '', country_code: profile.country_code || '', latitude: profile.latitude, longitude: profile.longitude })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const save = async () => {
+    if (!value.city.trim() && !value.country_code) { setErr('Enter your city or choose your country.'); return }
+    setBusy(true); setErr('')
+    try { onSaved(await communityApi.updateMyProfile({ ...value, location: placeLabel(value.city.trim(), value.country_code) })) } catch (e) { setErr(e.message) }
+    setBusy(false)
+  }
   return (
-    <li className="flex gap-3 px-4 py-3">
-      <div className="flex w-14 flex-shrink-0 flex-col items-center gap-1 pt-0.5 font-mono text-[11px] text-[#64748b] dark:text-[#94a3b8]">
-        <span title="Upvotes"><strong className="text-sm text-[#0F172A] dark:text-white">{post.vote_count}</strong> up</span>
-        <span title={post.kind === 'question' ? 'Answers' : 'Replies'} className={`rounded px-1 ${post.is_answered ? 'bg-emerald-600 text-white' : ''}`}>
-          {post.is_answered && <FiCheckCircle className="mr-0.5 inline" />}{post.comment_count} {post.kind === 'question' ? 'ans' : 're'}
-        </span>
+    <div className={`${CARD} p-4`} data-set-location>
+      <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A] dark:text-white"><FiMapPin /> Where do you work?</p>
+      <p className="mb-3 mt-0.5 text-xs text-[#64748b] dark:text-[#94a3b8]">Your feed puts posts and engineers near you first. Other members see your city and country on your posts.</p>
+      <LocationEditor value={value} onChange={setValue} />
+      {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
+      <div className="mt-3 flex justify-end">
+        <button type="button" onClick={save} disabled={busy} className="rounded-full bg-[#0A2F44] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#082436] disabled:opacity-50 dark:bg-[#66a4c2] dark:text-[#0b1620]">{busy ? 'Saving…' : 'Save location'}</button>
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="mb-1 flex flex-wrap items-center gap-1.5">
-          <KindBadge kind={post.kind} />
-          {post.is_hidden && <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-red-600"><FiAlertTriangle /> Hidden by a moderator</span>}
-          {d && <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748b]">{ELEMENTS[d.element]?.label || d.element}</span>}
-          {d?.status && <span className={`font-mono text-[10px] font-semibold ${STATUS_CLS[d.status] || ''}`}>{d.status}</span>}
-        </div>
-        <Link to={`/community/posts/${post.id}`} className="block text-sm font-semibold text-[#0F172A] hover:underline dark:text-white">{post.title}</Link>
-        {d?.subtitle && <p className="font-mono text-xs text-[#64748b]">{d.subtitle}</p>}
-        {post.excerpt && <p className="mt-0.5 line-clamp-2 text-xs text-[#475569] dark:text-[#94a3b8]">{post.excerpt}</p>}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <AuthorLine person={post.author} at={post.created_at} />
-          {post.tags.map((t) => <TagChip key={t.slug} tag={t} />)}
-        </div>
+    </div>
+  )
+}
+
+function FeedTabs({ feeds, feed, hasPlace, onPick }) {
+  return (
+    <div role="tablist" aria-label="Feed" className="flex gap-1 overflow-x-auto rounded-xl border border-[#e2e8f0] bg-white p-1 dark:border-[#334155] dark:bg-[#1f2937]">
+      {feeds.map((f) => { const Icon = f.icon; const off = f.needsPlace && !hasPlace; return (
+        <button key={f.key} type="button" role="tab" aria-selected={feed === f.key} disabled={off} onClick={() => onPick(f.key)}
+          title={off ? 'Set your location first' : ''} data-feed={f.key}
+          className={`inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${feed === f.key ? 'bg-[#0A2F44] text-white dark:bg-[#66a4c2] dark:text-[#0b1620]' : 'text-[#475569] hover:bg-[#f1f5f9] dark:text-[#cbd5e1] dark:hover:bg-[#334155]'}`}>
+          <Icon /> <span className="whitespace-nowrap">{f.label}</span>
+        </button>
+      ) })}
+    </div>
+  )
+}
+
+function Feed({ feed, params, set, canWrite, hasPlace }) {
+  const [posts, setPosts] = useState(null)
+  const [next, setNext] = useState(null)
+  const [error, setError] = useState('')
+  const [q, setQ] = useState(params.get('q') || '')
+  const kind = params.get('kind') || ''
+  const tag = params.get('tag') || ''
+  const load = useCallback(async (page) => {
+    try {
+      const data = await communityApi.posts({ feed, kind, tag, q: params.get('q') || '', page })
+      setPosts((cur) => (page > 1 ? [...(cur || []), ...data.results] : data.results))
+      setNext(data.next)
+    } catch (e) { setError(e.message) }
+  }, [feed, kind, tag, params])
+  useEffect(() => { Promise.resolve().then(() => load(1)) }, [load])
+
+  const empty = {
+    for_you: 'Nothing here yet. Post an update, or connect with engineers near you.',
+    near: 'No posts near you yet. Be the first: share what you are working on.',
+    country: 'No posts from your country yet.',
+    everywhere: 'No posts yet.',
+    network: 'No posts from your network yet. Connect with people to see their updates here.',
+  }[feed]
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <form className="relative min-w-[12rem] flex-1" onSubmit={(e) => { e.preventDefault(); set({ q: q.trim() }) }}>
+          <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts" aria-label="Search posts"
+            className="w-full rounded-full border border-[#e2e8f0] bg-white py-2 pl-9 pr-3 text-sm text-[#0F172A] focus:border-[#0A2F44] focus:outline-none dark:border-[#334155] dark:bg-[#1f2937] dark:text-white" />
+        </form>
+        <div className="w-44"><Dropdown value={kind} onChange={(v) => set({ kind: v })} options={KINDS} /></div>
+        {tag && <button type="button" onClick={() => set({ tag: '' })} className="rounded-full border border-[#cbd5e1] px-3 py-1 text-xs text-[#475569] dark:border-[#475569] dark:text-[#cbd5e1]">#{tag} ✕</button>}
       </div>
-    </li>
+      {feed === 'for_you' && !hasPlace && <p className="text-xs text-[#94a3b8]">Set your location to see posts from engineers near you first.</p>}
+      {error && <Notice tone="error">{error}</Notice>}
+      {!posts && !error && [0, 1].map((i) => <div key={i} className={`${CARD} h-40 animate-pulse`} />)}
+      {posts?.length === 0 && <div className={`${CARD} p-8 text-center text-sm text-[#64748b] dark:text-[#94a3b8]`}>{empty}</div>}
+      {posts?.map((p) => <PostCard key={p.id} post={p} canWrite={canWrite} onUpdate={(np) => setPosts((cur) => cur.map((x) => (x.id === np.id ? np : x)))} />)}
+      {next && <button type="button" onClick={() => load(next)} className="w-full rounded-xl border border-[#e2e8f0] bg-white py-2.5 text-sm font-medium text-[#0A2F44] hover:bg-[#f8fafc] dark:border-[#334155] dark:bg-[#1f2937] dark:text-[#66a4c2]">Show more posts</button>}
+    </div>
+  )
+}
+
+function Suggestions() {
+  const [people, setPeople] = useState(null)
+  useEffect(() => { communityApi.suggestions(6).then(setPeople).catch(() => setPeople([])) }, [])
+  return (
+    <div className={`${CARD} p-4`} data-suggestions>
+      <p className="text-sm font-semibold text-[#0F172A] dark:text-white">People near you</p>
+      <p className="text-xs text-[#94a3b8]">Engineers to connect with, nearest first</p>
+      {!people && <p className="py-3 text-xs text-[#94a3b8]">Loading…</p>}
+      {people?.length === 0 && <p className="py-3 text-xs text-[#94a3b8]">No suggestions yet.</p>}
+      <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">{people?.map((p) => <PersonRow key={p.username} person={p} />)}</ul>
+      <Link to="/community/network" className="mt-1 block text-xs font-medium text-[#0A2F44] hover:underline dark:text-[#66a4c2]">See all in My network →</Link>
+    </div>
   )
 }
 
@@ -245,36 +261,6 @@ function ActivityList() {
           ))}
         </ul>
       )}
-    </Panel>
-  )
-}
-
-function PeoplePanel() {
-  const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const [people, setPeople] = useState([])
-  useEffect(() => {
-    const t = setTimeout(() => { communityApi.people(q.trim()).then(setPeople).catch(() => setPeople([])) }, 250)
-    return () => clearTimeout(t)
-  }, [q])
-  return (
-    <Panel index="P" title="Engineers" bodyClass="p-3 space-y-2">
-      <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find by name, company, title" aria-label="Find engineers" />
-      <ul className="space-y-1">
-        {people.slice(0, 8).map((p) => (
-          <li key={p.username}>
-            <button type="button" onClick={() => navigate(`/community/u/${encodeURIComponent(p.username)}`)}
-              className="flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-[#f1f5f9] dark:hover:bg-[#334155]">
-              <Avatar person={p} size="sm" />
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-medium text-[#0F172A] dark:text-white">{p.display_name}</span>
-                {p.headline && <span className="block truncate text-[11px] text-[#64748b]">{p.headline}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-        {!people.length && <li className="text-xs text-[#94a3b8]">No one found</li>}
-      </ul>
     </Panel>
   )
 }

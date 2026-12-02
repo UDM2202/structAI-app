@@ -10,6 +10,7 @@ import { communityApi } from '../../services/accountsApi'
 import { saveDesign, ELEMENTS } from '../../utils/savedDesigns'
 import { Panel, Btn, TextArea, TextInput, Field, Notice, Modal, Empty } from '../org/orgUi'
 import { KindBadge, TagChip, AuthorLine, VoteButton, RichText } from './communityUi'
+import { ReactionBar, ReactionSummary } from './feedUi'
 import { REPORT_REASONS, STATUS_CLS, useCommunityMe } from './community'
 
 export default function PostPage() {
@@ -66,7 +67,7 @@ export default function PostPage() {
   }
 
   return (
-    <AccountLayout title="Community" subtitle={post.title}>
+    <AccountLayout title="Community" subtitle={post.title || `${post.author?.display_name || "A member"} posted`}>
       <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-8">
         <Link to="/community" className="inline-flex items-center gap-1 text-sm text-[#0A2F44] hover:underline dark:text-[#66a4c2]">
           <FiArrowLeft /> Community
@@ -81,15 +82,15 @@ export default function PostPage() {
 
         <Panel index={isQuestion ? 'Q' : post.kind === 'design' ? 'D' : 'T'} title={<KindBadge kind={post.kind} />} bodyClass="p-4">
           <div className="flex gap-4">
-            <VoteButton count={post.vote_count} voted={post.has_voted} disabled={post.can_edit || !canWrite}
-              onToggle={() => act(() => communityApi.votePost(post.id, !post.has_voted))} />
             <div className="min-w-0 flex-1 space-y-3">
-              <h1 className="text-xl font-bold text-[#0F172A] dark:text-white">{post.title}</h1>
+              {post.title && <h1 className="text-xl font-bold text-[#0F172A] dark:text-white">{post.title}</h1>}
               <AuthorLine person={post.author} at={post.created_at} edited={!!post.edited_at} size="md" />
               {post.design && <DesignCard post={post} onCopied={setFlash} onError={setError} />}
               {post.body ? <RichText text={post.body} /> : null}
               {post.tags.length > 0 && <div className="flex flex-wrap gap-1.5">{post.tags.map((t) => <TagChip key={t.slug} tag={t} />)}</div>}
-              <div className="flex flex-wrap gap-2 border-t border-[#e2e8f0] pt-3 dark:border-[#334155]">
+              <div className="-mx-4"><ReactionSummary post={post} /></div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e8f0] pt-3 dark:border-[#334155]">
+                <ReactionBar post={post} disabled={!canWrite} onChange={(r) => setPost((p) => ({ ...p, ...r }))} />
                 {post.can_edit && <Link to={`/community/posts/${post.id}/edit`}><Btn size="sm" variant="ghost"><FiEdit2 /> Edit</Btn></Link>}
                 {(post.can_edit || post.can_moderate) && <Btn size="sm" variant="ghost" onClick={() => setModal({ type: 'delete', target: { post: post.id } })}><FiTrash2 /> Delete</Btn>}
                 {!post.can_edit && <Btn size="sm" variant="ghost" onClick={() => setModal({ type: 'report', target: { post: post.id } })}><FiFlag /> Report</Btn>}
@@ -221,7 +222,7 @@ function DesignCard({ post, onCopied, onError }) {
     setBusy('copy')
     try {
       const full = await fetchFull()
-      saveDesign(full.element, {
+      await saveDesign(full.element, {
         name: `${full.name} (from @${full.owner.username})`, status: full.status, subtitle: full.subtitle,
         route: full.route, state: full.state, project_id: null,
         source: { community_post: post.id, uuid: d.uuid, author: full.owner.username },

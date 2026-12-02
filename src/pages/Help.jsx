@@ -3,8 +3,8 @@
 // Keep this in step with the engines: every statement here describes what
 // the backend actually does, including its limits.
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { FiChevronDown, FiSearch, FiCheckCircle, FiAlertTriangle } from "react-icons/fi";
+import { Link, useNavigate } from "react-router-dom";
+import { FiChevronDown, FiSearch, FiCheckCircle, FiAlertTriangle, FiCompass } from "react-icons/fi";
 import { SHORTCUTS } from "../utils/shortcuts";
 import { ShortcutKeys } from "../components/ShortcutLayer";
 import { ELEMENTS } from "../content/elements";
@@ -120,6 +120,7 @@ function Row({ title, sub, children, open, onToggle }) {
 export default function Help() {
   const [open, setOpen] = useState({});
   const [query, setQuery] = useState("");
+  const navigate = useNavigate();
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const q = query.trim().toLowerCase();
   const hit = (...parts) => !q || parts.flat().join(" ").toLowerCase().includes(q);
@@ -132,7 +133,13 @@ export default function Help() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <p className={`text-sm ${SUB}`}>What each element checks, how the inputs work, and what is left for you to check.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={`text-sm ${SUB}`}>What each element checks, how the inputs work, and what is left for you to check.</p>
+        <button type="button" onClick={() => navigate("/dashboard", { state: { tour: true } })} data-take-tour
+          className="inline-flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-3 py-1.5 text-sm font-medium text-[#0A2F44] hover:bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#1f2937] dark:text-[#66a4c2] dark:hover:bg-[#334155]">
+          <FiCompass /> Take the tour
+        </button>
+      </div>
 
       <div className="relative">
         <FiSearch className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${SUB}`} size={15} />

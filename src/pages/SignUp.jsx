@@ -1,130 +1,30 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import {
   FiArrowLeft,
-  FiUser,
   FiMail,
   FiLock,
-  FiBriefcase,
   FiSun,
   FiMoon,
   FiEye,
   FiEyeOff,
   FiCheckCircle,
   FiAlertCircle,
-  FiChevronDown,
-  FiCheck,
   FiAtSign,
+  FiGlobe,
 } from 'react-icons/fi'
 import { FcGoogle } from 'react-icons/fc'
 import { useTheme } from '../contexts/ThemeContext'
 import { useAuth } from '../contexts/AuthContext'
 import { registerSchema } from '../utils/validation'
+import { startTwoFactor } from '../utils/pendingTwoFactor'
+import Dropdown from '../components/Dropdown'
+import { COUNTRIES } from './community/location'
 
-// Profession options
-const professionOptions = [
-  { value: 'structural_engineer', label: 'Structural Engineer', icon: FiBriefcase },
-  { value: 'civil_engineer', label: 'Civil Engineer', icon: FiBriefcase },
-  { value: 'architect', label: 'Architect', icon: FiBriefcase },
-  { value: 'project_manager', label: 'Project Manager', icon: FiBriefcase },
-  { value: 'quantity_surveyor', label: 'Quantity Surveyor', icon: FiBriefcase },
-  { value: 'analyst', label: 'Analyst', icon: FiBriefcase },
-  { value: 'contractor', label: 'Contractor', icon: FiBriefcase },
-  { value: 'student', label: 'Student', icon: FiBriefcase },
-  { value: 'other', label: 'Other', icon: FiBriefcase },
-]
-
-// Custom Dropdown Component
-const CustomDropdown = ({ value, onChange, options, placeholder, error }) => {
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef(null)
-
-  const selectedOption = options.find((opt) => opt.value === value)
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  return (
-    <div className="relative" ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className={`w-full pl-10 pr-4 py-3 rounded-lg border transition-all duration-200 flex items-center justify-between ${
-          error
-            ? 'border-red-500'
-            : 'border-[#e5e7eb] dark:border-[#374151] hover:border-[#0A2F44] dark:hover:border-[#66a4c2]'
-        } focus:outline-none focus:ring-2 focus:ring-[#0A2F44]`}
-        style={{
-          backgroundColor: 'var(--bg-primary)',
-          color: 'var(--text-primary)',
-        }}
-      >
-        <div className="flex items-center space-x-2">
-          <FiBriefcase style={{ color: 'var(--text-muted)' }} />
-          <span>
-            {selectedOption ? selectedOption.label : placeholder || 'Select your profession'}
-          </span>
-        </div>
-        <FiChevronDown
-          className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          style={{ color: 'var(--text-muted)' }}
-        />
-      </button>
-
-      {isOpen && (
-        <div
-          className="absolute z-20 w-full mt-1 rounded-lg shadow-xl overflow-hidden animate-fade-in"
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
-          }}
-        >
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                onChange(option.value)
-                setIsOpen(false)
-              }}
-              className="w-full px-4 py-3 text-left flex items-center justify-between transition-colors"
-              style={{
-                backgroundColor: value === option.value ? 'var(--info-bg)' : 'transparent',
-                color: 'var(--text-primary)',
-              }}
-              onMouseEnter={(e) => {
-                if (value !== option.value) {
-                  e.currentTarget.style.backgroundColor = 'var(--bg-hover)'
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (value !== option.value) {
-                  e.currentTarget.style.backgroundColor = 'transparent'
-                }
-              }}
-            >
-              <div className="flex items-center space-x-3">
-                <option.icon style={{ color: 'var(--accent)' }} />
-                <div className="text-sm font-medium">{option.label}</div>
-              </div>
-              {value === option.value && <FiCheck style={{ color: 'var(--accent)' }} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
+// The web frontend's register form: email, username, country, password.
+// Name, profession and the rest are added later on the Profile page.
 const SignUp = () => {
   const { isDarkMode, toggleDarkMode } = useTheme()
   const { register: registerUser, loginWithGoogle } = useAuth()
@@ -133,7 +33,7 @@ const SignUp = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
-  const [profession, setProfession] = useState('')
+  const [country, setCountry] = useState('')
   const [googleWaiting, setGoogleWaiting] = useState(false)
   const googleCancelled = useRef(false)
   const cancelGoogle = () => { googleCancelled.current = true }
@@ -148,22 +48,21 @@ const SignUp = () => {
   } = useForm({
     resolver: yupResolver(registerSchema),
     defaultValues: {
-      termsAccepted: false,
-      profession: '',
+      country: '',
     },
   })
 
-  const handleProfessionChange = (value) => {
-    setProfession(value)
-    setValue('profession', value)
-    trigger('profession')
+  const handleCountryChange = (value) => {
+    setCountry(value)
+    setValue('country', value)
+    trigger('country')
   }
 
   const onSubmit = async (data) => {
     setIsSubmitting(true)
     setServerError('')
 
-    const { confirmPassword: _confirm, termsAccepted: _terms, ...userData } = data
+    const { confirmPassword: _confirm, ...userData } = data
 
     const result = await registerUser(userData)
 
@@ -173,7 +72,7 @@ const SignUp = () => {
     } else {
       // show the server's per-field messages under the fields
       for (const [field, message] of Object.entries(result.fields || {})) {
-        if (['email', 'username', 'password'].includes(field)) setError(field, { message })
+        if (['email', 'username', 'password', 'country'].includes(field)) setError(field, { message })
       }
       setServerError(result.error || 'Registration failed. Please try again.')
       setIsSubmitting(false)
@@ -188,7 +87,7 @@ const SignUp = () => {
     const result = await loginWithGoogle(true, () => googleCancelled.current)
     setGoogleWaiting(false)
     if (result.success) navigate('/dashboard', { replace: true })
-    else if (result.twoFactor) navigate('/login', { state: { message: 'Two-step verification is on for this account: sign in with Google here to enter your code.' } })
+    else if (result.twoFactor) startTwoFactor(navigate, result.twoFactor, true)
     else if (!result.cancelled) setServerError(result.error)
   }
 
@@ -244,7 +143,7 @@ const SignUp = () => {
             Create your account
           </h1>
           <p className="mt-2" style={{ color: 'var(--text-secondary)' }}>
-            Join Sphere Design Hub and start optimizing your designs
+            Join Sphere Design Hub
           </p>
         </div>
 
@@ -280,26 +179,6 @@ const SignUp = () => {
 
         {/* Sign up form */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Full Name Field */}
-          <div className="relative">
-            <FiUser
-              className="absolute left-3 top-1/2 transform -translate-y-1/2"
-              style={{ color: 'var(--text-muted)' }}
-            />
-            <input
-              type="text"
-              {...register('name')}
-              placeholder="Full name"
-              className="w-full pl-10 pr-4 py-3 rounded-lg transition-colors duration-300"
-              style={{
-                backgroundColor: 'var(--bg-primary)',
-                border: `1px solid ${errors.name ? '#ef4444' : 'var(--border-color)'}`,
-                color: 'var(--text-primary)',
-              }}
-            />
-          </div>
-          {errors.name && <p className="text-sm text-red-500 mt-1">{errors.name.message}</p>}
-
           {/* Email Field */}
           <div className="relative">
             <FiMail
@@ -342,20 +221,13 @@ const SignUp = () => {
           </div>
           {errors.username && <p className="text-sm text-red-500 mt-1">{errors.username.message}</p>}
 
-          {/* Profession Field - Aesthetic Custom Dropdown */}
-          <div className="relative">
-            <CustomDropdown
-              value={profession}
-              onChange={handleProfessionChange}
-              options={professionOptions}
-              placeholder="Select your profession"
-              error={errors.profession}
-            />
-            <input type="hidden" {...register('profession')} value={profession} />
+          {/* Country Field */}
+          <div className="relative" data-country>
+            <FiGlobe className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
+            <Dropdown value={country} onChange={handleCountryChange} options={COUNTRIES} placeholder="Country" className="pl-10! py-3! text-base!" />
+            <input type="hidden" {...register('country')} value={country} />
           </div>
-          {errors.profession && (
-            <p className="text-sm text-red-500 mt-1">{errors.profession.message}</p>
-          )}
+          {errors.country && <p className="text-sm text-red-500 mt-1">{errors.country.message}</p>}
 
           {/* Password Field */}
           <div className="relative">
@@ -415,29 +287,6 @@ const SignUp = () => {
           </div>
           {errors.confirmPassword && (
             <p className="text-sm text-red-500 mt-1">{errors.confirmPassword.message}</p>
-          )}
-
-          {/* Terms and Conditions */}
-          <label className="flex items-center">
-            <input
-              type="checkbox"
-              {...register('termsAccepted')}
-              className="w-4 h-4 rounded transition-colors duration-300"
-              style={{ accentColor: '#0A2F44' }}
-            />
-            <span className="ml-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-              I agree to the{' '}
-              <a href="#" className="hover:underline" style={{ color: 'var(--accent)' }}>
-                Terms
-              </a>{' '}
-              and{' '}
-              <a href="#" className="hover:underline" style={{ color: 'var(--accent)' }}>
-                Privacy Policy
-              </a>
-            </span>
-          </label>
-          {errors.termsAccepted && (
-            <p className="text-sm text-red-500 mt-1">{errors.termsAccepted.message}</p>
           )}
 
           {/* Create Account Button */}

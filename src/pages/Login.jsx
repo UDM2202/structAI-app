@@ -1,31 +1,36 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
-import { FiMail, FiLock, FiSun, FiMoon } from 'react-icons/fi'
+import { FiMail, FiLock, FiSun, FiMoon, FiEye, FiEyeOff } from 'react-icons/fi'
 import { FcGoogle } from 'react-icons/fc'
 import { useTheme } from '../contexts/ThemeContext'
 import { useLoading } from '../contexts/LoadingContext'
 import { useAuth } from '../contexts/AuthContext'
 import { loginSchema } from '../utils/validation'
+import { startTwoFactor, afterSignIn } from '../utils/pendingTwoFactor'
 
 const Login = () => {
   const { isDarkMode, toggleDarkMode } = useTheme()
   const { triggerFirstLoginLoading } = useLoading()
-  const { login, verifyTwoFactor, loginWithGoogle } = useAuth()
+  const { login, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [serverError, setServerError] = useState('')
-  // { token, remember } while the authenticator code is asked for
-  const [twoFactor, setTwoFactor] = useState(null)
-  const [code, setCode] = useState('')
   const [googleWaiting, setGoogleWaiting] = useState(false)
   const googleCancelled = useRef(false)
   const cancelGoogle = () => { googleCancelled.current = true }
 
-  // Check for success message from reset password
-  const successMessage = location.state?.message
+  // Message from reset password (router state), or a one-time note left by a
+  // page that signed out first (account deleted)
+  const [successMessage] = useState(() => {
+    let note = null
+    try { note = sessionStorage.getItem('login_message') } catch { /* storage */ }
+    return location.state?.message || note
+  })
+  useEffect(() => { try { sessionStorage.removeItem('login_message') } catch { /* storage */ } }, [])
 
   const {
     register,
@@ -50,8 +55,8 @@ const Login = () => {
       return
     }
     if (result.twoFactor) {
-      setTwoFactor({ token: result.twoFactor, remember: data.rememberMe })
-      setIsSubmitting(false)
+      // the authenticator code is asked for on its own page (/login-2fa)
+      startTwoFactor(navigate, result.twoFactor, data.rememberMe, location.state?.from)
       return
     }
     if (result.success) {
@@ -60,21 +65,7 @@ const Login = () => {
       // ends the dashboard is already there. Navigating after a timer of the
       // same length raced the overlay and briefly showed this page again.
       triggerFirstLoginLoading()
-      navigate('/dashboard', { replace: true })
-    } else {
-      setServerError(result.error)
-      setIsSubmitting(false)
-    }
-  }
-
-  const onSubmitCode = async (e) => {
-    e.preventDefault()
-    setIsSubmitting(true)
-    setServerError('')
-    const result = await verifyTwoFactor(twoFactor.token, code, twoFactor.remember)
-    if (result.success) {
-      triggerFirstLoginLoading()
-      navigate('/dashboard', { replace: true })
+      navigate(afterSignIn(location.state?.from), { replace: true })
     } else {
       setServerError(result.error)
       setIsSubmitting(false)
@@ -90,9 +81,9 @@ const Login = () => {
     setGoogleWaiting(false)
     if (result.success) {
       triggerFirstLoginLoading()
-      navigate('/dashboard', { replace: true })
+      navigate(afterSignIn(location.state?.from), { replace: true })
     } else if (result.twoFactor) {
-      setTwoFactor({ token: result.twoFactor, remember })
+      startTwoFactor(navigate, result.twoFactor, remember, location.state?.from)
     } else if (!result.cancelled) {
       setServerError(result.error)
     }
@@ -159,40 +150,8 @@ const Login = () => {
           </div>
         )}
 
-        {twoFactor && (
-          <form onSubmit={onSubmitCode} className="space-y-4">
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Two-step verification is on for this account. Enter the 6-digit code from your
-              authenticator app, or one of your recovery codes.
-            </p>
-            <input
-              autoFocus
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Authentication code"
-              aria-label="Authentication code"
-              className="w-full px-4 py-3 rounded-lg tracking-widest text-center font-mono"
-              style={{ backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
-            />
-            <button
-              type="submit"
-              disabled={isSubmitting || code.trim().length < 6}
-              className="w-full text-white font-semibold py-3 px-4 rounded-lg hover:opacity-90 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-              style={{ backgroundColor: '#0A2F44' }}
-            >
-              {isSubmitting ? 'Checking...' : 'Verify and sign in'}
-            </button>
-            <button type="button" onClick={() => { setTwoFactor(null); setCode(''); setServerError('') }}
-              className="w-full text-sm hover:underline" style={{ color: 'var(--accent)' }}>
-              Back to sign in
-            </button>
-          </form>
-        )}
-
         {/* Login Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" hidden={!!twoFactor}>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {/* Email Field */}
           <div className="relative">
             <FiMail
@@ -222,16 +181,27 @@ const Login = () => {
               style={{ color: 'var(--text-muted)' }}
             />
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               {...register('password')}
               placeholder="Password"
-              className="w-full pl-10 pr-4 py-3 rounded-lg transition-colors duration-300"
+              autoComplete="current-password"
+              className="w-full pl-10 pr-12 py-3 rounded-lg transition-colors duration-300"
               style={{
                 backgroundColor: 'var(--bg-primary)',
                 border: `1px solid ${errors.password ? '#ef4444' : 'var(--border-color)'}`,
                 color: 'var(--text-primary)',
               }}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 transform -translate-y-1/2 cursor-pointer"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {showPassword ? <FiEyeOff /> : <FiEye />}
+            </button>
           </div>
           {errors.password && (
             <p className="text-sm text-red-500 mt-1">{errors.password.message}</p>
@@ -322,7 +292,7 @@ const Login = () => {
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
             Don't have an account?{' '}
             <Link
-              to="/signup"
+              to="/register"
               className="font-medium hover:underline transition-all duration-200"
               style={{ color: 'var(--accent)' }}
             >

@@ -7,7 +7,7 @@ import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
 import { useAuth } from '../../contexts/AuthContext'
 import { communityApi } from '../../services/accountsApi'
-import { listAllDesigns, designRoute, ELEMENTS } from '../../utils/savedDesigns'
+import { listAllDesigns, designRoute, loadDesignState, ELEMENTS } from '../../utils/savedDesigns'
 import { Panel, Btn, Field, TextInput, TextArea, Notice } from '../org/orgUi'
 import { TagChip, RichText } from './communityUi'
 import { STATUS_CLS } from './community'
@@ -64,7 +64,8 @@ export default function ComposePost() {
         const payload = { kind, title, body, tags: chosen }
         if (kind === 'design') {
           if (!design) throw Object.assign(new Error('Choose one of your saved designs to share.'), { fields: {} })
-          const { savedDesignId: _omit, ...state } = design.state || { designResult: design.designResult, formData: design.formData }
+          // a design in a server project: its report is fetched first
+          const { savedDesignId: _omit, ...state } = await loadDesignState(design)
           payload.design = {
             element: design.element, name: design.name || 'Design', subtitle: design.subtitle || '',
             status: design.status || '', route: designRoute(design, design.element), state,
@@ -125,7 +126,7 @@ export default function ComposePost() {
               {design.subtitle && <p className="mt-1 text-[#475569] dark:text-[#94a3b8]">{design.subtitle}</p>}
             </div>
           )}
-          <Field label="Title" error={fields.title} hint={kind === 'question' ? 'Be specific, e.g. "Punching shear at an edge column: which u1 for a 300 x 300 column?"' : undefined}>
+          <Field label={kind === "question" ? "Title" : "Title (optional)"} error={fields.title} hint={kind === 'question' ? 'Be specific, e.g. "Punching shear at an edge column: which u1 for a 300 x 300 column?"' : undefined}>
             <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required minLength={8} />
           </Field>
           <Field label={kind === 'design' ? 'Notes (optional)' : 'Details'} error={fields.body}

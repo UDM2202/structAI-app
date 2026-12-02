@@ -37,6 +37,7 @@ import PostPage from './pages/community/PostPage';
 import ComposePost from './pages/community/ComposePost';
 import CommunityProfilePage from './pages/community/ProfilePage';
 import ModerationPage from './pages/community/ModerationPage';
+import NetworkPage from './pages/community/NetworkPage';
 import CoDesignerPage from './pages/codesigner/CoDesignerPage';
 import ExternalDesignPage from './pages/external/ExternalDesignPage';
 import SDHAgentDownload from './pages/SDHAgentDownload';
@@ -54,6 +55,14 @@ import FoundationResults from './pages/FoundationResults';
 import StaircaseInput from './pages/StaircaseInput';
 import StaircaseResults from './pages/StaircaseResults';
 import Profile from './pages/Profile';
+import LoginTwoFactor from './pages/LoginTwoFactor';
+import NotificationsPage from './pages/NotificationsPage';
+import SecurityPage from './pages/security/SecurityPage';
+import PasswordPage from './pages/security/PasswordPage';
+import TwoFactorPage from './pages/security/TwoFactorPage';
+import SetupTwoFactorPage from './pages/security/SetupTwoFactorPage';
+import RecoveryCodesPage from './pages/security/RecoveryCodesPage';
+import AccountPage from './pages/security/AccountPage';
 import AccountLayout from './components/layout/AccountLayout';
 import Settings from './pages/Settings';
 import Help from './pages/Help';
@@ -74,7 +83,9 @@ function App() {
                   <Routes>
                     {/* Public routes */}
                     <Route path="/login" element={<Login />} />
-                    <Route path="/signup" element={<SignUp />} />
+                    <Route path="/register" element={<SignUp />} />
+                    <Route path="/signup" element={<Navigate to="/register" replace />} />
+                    <Route path="/login-2fa" element={<LoginTwoFactor />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/reset-password" element={<ResetPassword />} />
                     <Route path="/reset-password/:token" element={<ResetPassword />} />
@@ -98,6 +109,11 @@ function App() {
                     <Route path="/community" element={
                       <ProtectedRoute>
                         <CommunityHome />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="/community/network" element={
+                      <ProtectedRoute>
+                        <NetworkPage />
                       </ProtectedRoute>
                     } />
                     <Route path="/community/new" element={
@@ -356,8 +372,64 @@ function App() {
                   } />
                   <Route path="/profile" element={
                     <ProtectedRoute>
-                      <AccountLayout title="Profile" subtitle="Your details are kept with your account in this browser">
+                      <AccountLayout title="Profile" subtitle="Your details, kept with your account">
                         <div className="p-4 sm:p-8"><Profile /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/notifications" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Notifications" subtitle="Invitations and updates for your account">
+                        <div className="p-4 sm:p-8"><NotificationsPage /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/security" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Security" subtitle="Password and authentication settings">
+                        <div className="p-4 sm:p-8"><SecurityPage /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/change-password" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Change Password" subtitle="Security">
+                        <div className="p-4 sm:p-8"><PasswordPage mode="change" /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/set-password" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Set Password" subtitle="Security">
+                        <div className="p-4 sm:p-8"><PasswordPage mode="set" /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/two-factor" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Two-Factor Authentication" subtitle="Security">
+                        <div className="p-4 sm:p-8"><TwoFactorPage /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/setup-2fa" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Set up Two-Factor Authentication" subtitle="Security">
+                        <div className="p-4 sm:p-8"><SetupTwoFactorPage /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/recovery-codes" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Recovery Codes" subtitle="Security">
+                        <div className="p-4 sm:p-8"><RecoveryCodesPage /></div>
+                      </AccountLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/account" element={
+                    <ProtectedRoute>
+                      <AccountLayout title="Account" subtitle="Session and account deletion">
+                        <div className="p-4 sm:p-8"><AccountPage /></div>
                       </AccountLayout>
                     </ProtectedRoute>
                   } />
