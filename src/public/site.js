@@ -21,7 +21,7 @@ export const HOME_DESCRIPTION =
   "Design reinforced concrete beams, columns, slabs, footings and staircases to Eurocode 2, with clause-referenced calculations, drawings and bar schedules.";
 
 export const LOGIN_URL = "/login";
-export const SIGNUP_URL = "/signup";
+export const SIGNUP_URL = "/register";
 
 export const DISCLAIMER =
   "Sphere Design Hub is a design aid. Every result must be checked by a qualified structural engineer, " +

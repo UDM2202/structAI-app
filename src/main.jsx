@@ -6,6 +6,10 @@ import './index.css'
 import './public/about/about.css'
 import './public/about/BeamFigure.css'
 import { publicRoute } from './public/routes'
+import { installScrollbars } from './utils/scrollbars'
+import { installPrefSync, pullPrefs } from './utils/userPrefs'
+
+installScrollbars()
 
 // Public pages (src/public) are prerendered to HTML at build time and use a
 // small bundle of their own; everything else is the app, loaded on demand so
@@ -22,7 +26,9 @@ if (publicRoute(path) || document.documentElement.dataset.page === '404') {
     else createRoot(root).render(tree)
   })
 } else {
-  import('./App.jsx').then((mod) => {
+  installPrefSync()
+  // signed in: this account's settings, load sets, theme and form drafts first (at most 2 s)
+  Promise.all([import('./App.jsx'), Promise.race([pullPrefs(), new Promise((r) => setTimeout(r, 2000))])]).then(([mod]) => {
     const App = mod.default
     createRoot(root).render(<StrictMode><App /></StrictMode>)
   })

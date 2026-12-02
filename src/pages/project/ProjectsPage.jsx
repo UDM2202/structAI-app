@@ -12,6 +12,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { PERSONAL_WS, ALL_WS, projectWsId } from '../../utils/projects'
 import { listForProject, assignToProject } from '../../utils/savedDesigns'
+import useStoreRefresh from '../../utils/useStoreRefresh'
 import { can } from '../../utils/orgRbac'
 import { Panel, Btn, Field, TextInput, Notice, Modal, Th, Empty, ConfirmLabel } from '../org/orgUi'
 import { fmtDate } from '../org/orgFormat'
@@ -45,6 +46,7 @@ export default function ProjectsPage() {
   const { workspaceId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
+  useStoreRefresh()   // re-render when a server sync brings changes
   const { workspaces, listUserProjects, deleteProject, updateProject } = useWorkspace()
   const [q, setQ] = useState('')
   const [type, setType] = useState('all')
@@ -65,7 +67,9 @@ export default function ProjectsPage() {
     .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
 
   // Personal projects: their owner. Organisation projects: by role there.
-  const mayDelete = (p) => (p.workspace_id ? can(roleIn[p.workspace_id], 'project.delete') : (!p.owner_id || p.owner_id === user?.id))
+  const ownsP = (p) => !p.owner_id || p.owner_id === user?.id
+  // server projects carry the API's answer; browser-only ones: its owner, or the organisation's Owner
+  const mayDelete = (p) => (p.server_id ? !!p.can_delete : (ownsP(p) || (!!p.workspace_id && can(roleIn[p.workspace_id], 'project.delete'))))
   const mayEdit = (p) => (p.workspace_id ? can(roleIn[p.workspace_id], 'project.edit') : (!p.owner_id || p.owner_id === user?.id))
 
   const scopeOptions = [
@@ -173,8 +177,9 @@ export default function ProjectsPage() {
           onConfirm={async () => {
             const designs = listForProject(deleting.id)
             const res = await deleteProject(deleting.id)
-            // only once the project is gone: its designs go back to Quick Design
-            if (res.success) designs.forEach((d) => assignToProject(d.element, d.id, null))
+            // only once the project is gone: its browser designs go back to Quick
+            // Design (server ones were copied back by deleteProject)
+            if (res.success) for (const d of designs.filter((x) => !x.server_id)) await assignToProject(d.element, d.id, null)
             setDeleting(null)
             setVersion((v) => v + 1)
             setMsg(res.success

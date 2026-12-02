@@ -37,7 +37,7 @@ const FIXITY = ["Fixed", "Pinned"];
 
 const DEFAULTS = {
   foundation_type: "pad",
-  project: "Residential Building", location: "Bangalore, India",
+  project: "", location: "",   // set from the project when designed in one; no sample place
   // column / support (some display-only)
   column_shape: "Rectangular", column_x_mm: "400", column_y_mm: "400",
   // offset of the column centre from the footing centre (+x along L, +y along B)

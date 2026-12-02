@@ -56,7 +56,7 @@ export default function AboutPage() {
               with the working shown, clause by clause, ready to submit.
             </p>
             <div className="ab-actions">
-              <a href="/signup" className="ab-btn ab-btn--solid">Start a design</a>
+              <a href="/register" className="ab-btn ab-btn--solid">Start a design</a>
               <a href="#engine" className="ab-btn">See how it works</a>
             </div>
           </div>
@@ -190,7 +190,7 @@ export default function AboutPage() {
               Start with a single beam or slab in quick design mode. No installation, no setup,
               and the full calculation is yours to read.
             </p>
-            <div className="ab-actions"><a href="/signup" className="ab-btn ab-btn--solid">Start a design</a></div>
+            <div className="ab-actions"><a href="/register" className="ab-btn ab-btn--solid">Start a design</a></div>
           </div>
         </section>
     </SiteChrome>

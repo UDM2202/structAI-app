@@ -3,8 +3,8 @@
 // Keep this in step with the engines: every statement here describes what
 // the backend actually does, including its limits.
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { FiChevronDown, FiSearch, FiCheckCircle, FiAlertTriangle } from "react-icons/fi";
+import { Link, useNavigate } from "react-router-dom";
+import { FiChevronDown, FiSearch, FiCheckCircle, FiAlertTriangle, FiCompass } from "react-icons/fi";
 import { SHORTCUTS } from "../utils/shortcuts";
 import { ShortcutKeys } from "../components/ShortcutLayer";
 import { ELEMENTS } from "../content/elements";
@@ -19,6 +19,16 @@ const VERSION = "1.0.0";
 
 /* ---- how to use the inputs that most often raise questions ---- */
 const GUIDES = [
+  {
+    q: "Community: asking, answering and sharing designs",
+    a: [
+      "Community (sidebar) is shared by everyone signed in to Sphere Design Hub, across organisations. Ask a question, start a discussion, or share one of your saved designs; others can upvote, answer and follow you.",
+      "Share a design from Saved Designs (Share) or Community > Share a design. Its full report and inputs are published, so remove client or site names from the design name first. Others can open the report or copy it into their own Quick Design list; the copy is theirs and does not change yours.",
+      "Answers are peer opinions, not checked designs: the engineer of record stays responsible. On your question, Accept the answer that solved it.",
+      "Report anything spammy, abusive, unsafe or confidential. Moderators can hide it (the author sees the reason) or suspend an account (it can still read, but not post, reply or vote).",
+      "Your community profile (name, job title, company, photo) is public to signed-in users; edit it from your profile page in the Community. It starts from your account profile.",
+    ],
+  },
   {
     q: "Live load, imposed load and wind: which load is the slab designed for?",
     a: [
@@ -110,6 +120,7 @@ function Row({ title, sub, children, open, onToggle }) {
 export default function Help() {
   const [open, setOpen] = useState({});
   const [query, setQuery] = useState("");
+  const navigate = useNavigate();
   const toggle = (k) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const q = query.trim().toLowerCase();
   const hit = (...parts) => !q || parts.flat().join(" ").toLowerCase().includes(q);
@@ -122,7 +133,13 @@ export default function Help() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <p className={`text-sm ${SUB}`}>What each element checks, how the inputs work, and what is left for you to check.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={`text-sm ${SUB}`}>What each element checks, how the inputs work, and what is left for you to check.</p>
+        <button type="button" onClick={() => navigate("/dashboard", { state: { tour: true } })} data-take-tour
+          className="inline-flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-3 py-1.5 text-sm font-medium text-[#0A2F44] hover:bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#1f2937] dark:text-[#66a4c2] dark:hover:bg-[#334155]">
+          <FiCompass /> Take the tour
+        </button>
+      </div>
 
       <div className="relative">
         <FiSearch className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${SUB}`} size={15} />

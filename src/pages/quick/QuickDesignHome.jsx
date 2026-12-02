@@ -8,7 +8,8 @@ import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { QUICK_ELEMENTS, startQuickDesign } from '../../utils/designMode'
-import { listUnassigned, assignToProject, deleteDesign, designRoute, designState, ELEMENTS } from '../../utils/savedDesigns'
+import { listUnassigned, assignToProject, deleteDesign, designRoute, loadDesignState, ELEMENTS } from '../../utils/savedDesigns'
+import useStoreRefresh from '../../utils/useStoreRefresh'
 import { PERSONAL_WS, ALL_WS, projectWsId } from '../../utils/projects'
 import { can } from '../../utils/orgRbac'
 import { Panel, Btn, Field, TextInput, Notice, Modal, Th, Empty, SectionHeading, CARD_CLASS } from '../org/orgUi'
@@ -47,17 +48,21 @@ export default function QuickDesignHome() {
   const [deleting, setDeleting] = useState(null)
   const [msg, setMsg] = useState(null)
 
+  const synced = useStoreRefresh()   // quick designs are on the server: re-read after each sync
   // eslint-disable-next-line react-hooks/exhaustive-deps -- version re-reads storage
-  const designs = useMemo(() => listUnassigned(), [version])
+  const designs = useMemo(() => listUnassigned(), [version, synced])
 
   const start = (el) => {
     startQuickDesign(el.key)
     navigate(el.path)
   }
 
-  const open = (d) => {
-    startQuickDesign(quickKeyFor(d))
-    navigate(designRoute(d, d.element), { state: designState(d) })
+  const open = async (d) => {
+    try {
+      const state = await loadDesignState(d)   // a server design: its report is fetched first
+      startQuickDesign(quickKeyFor({ ...d, state }))
+      navigate(designRoute(d, d.element), { state })
+    } catch (e) { setMsg({ tone: 'error', text: `"${d.name}" could not be opened: ${e.message}` }) }
   }
 
   // Projects the user may add designs to: own personal ones, and those in
@@ -178,7 +183,7 @@ export default function QuickDesignHome() {
               project = res.project
             }
             try {
-              assignToProject(assigning.element, assigning.id, project)
+              await assignToProject(assigning.element, assigning.id, project)   // a server project: uploaded there
             } catch (e) {
               return e.message
             }
@@ -192,7 +197,7 @@ export default function QuickDesignHome() {
       {deleting && (
         <Modal title="Delete design" onClose={() => setDeleting(null)}
           footer={<><Btn onClick={() => setDeleting(null)}>Cancel</Btn>
-            <Btn variant="danger" onClick={() => { deleteDesign(deleting.element, deleting.id); setDeleting(null); setVersion((v) => v + 1) }}>Delete</Btn></>}>
+            <Btn variant="danger" onClick={async () => { await deleteDesign(deleting.element, deleting.id); setDeleting(null); setVersion((v) => v + 1) }}>Delete</Btn></>}>
           <p>Delete “{deleting.name || 'Untitled design'}”? The saved result and report are removed from this browser.</p>
         </Modal>
       )}

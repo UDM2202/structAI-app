@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FiFolder, FiPlus, FiActivity } from 'react-icons/fi'
+import { FiFolder, FiPlus, FiActivity, FiArrowRight, FiX } from 'react-icons/fi'
 import { useAuth } from '../contexts/AuthContext'
 import { useWorkspace } from '../contexts/WorkspaceContext'
 import { PERSONAL_WS, ALL_WS, projectWsId } from '../utils/projects'
@@ -11,6 +11,9 @@ import { getActivity, onActivityChange } from '../utils/activity'
 
 const Dashboard = () => {
   const { user } = useAuth()
+  // An account made with Google has no password yet (as on the web frontend's dashboard).
+  const [pwBannerClosed, setPwBannerClosed] = useState(false)
+  const showPasswordBanner = user?.account?.auth_provider === 'google' && user?.account?.has_password === false && !pwBannerClosed
   const { refreshWorkspaces, listUserProjects } = useWorkspace()
 
   // Design calculations per day for this user (utils/activity.js).
@@ -44,6 +47,20 @@ const Dashboard = () => {
     >
         {/* Main Content Area */}
         <div className="p-8">
+          {showPasswordBanner && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#bfd7e4] bg-[#f0f7fb] px-5 py-4 dark:border-[#1e3a4a] dark:bg-[#132b3a]" data-password-banner>
+              <div>
+                <p className="font-semibold text-[#0A2F44] dark:text-white">Set a password for your account</p>
+                <p className="text-sm text-[#475569] dark:text-[#cce1eb]">You signed up with Google. Add a password to also sign in with your email or username.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link to="/set-password" className="inline-flex items-center gap-2 rounded-lg bg-[#0A2F44] px-4 py-2 text-sm font-medium text-white hover:bg-[#0d3a54] dark:bg-[#66a4c2] dark:text-[#0b1620]">
+                  Set password <FiArrowRight />
+                </Link>
+                <button type="button" onClick={() => setPwBannerClosed(true)} aria-label="Dismiss" className="rounded-lg p-2 text-[#475569] hover:bg-white/60 dark:text-[#cce1eb] dark:hover:bg-white/10"><FiX /></button>
+              </div>
+            </div>
+          )}
           {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white dark:bg-[#1f2937] rounded-xl shadow-lg p-6 border border-[#e5e7eb] dark:border-[#374151]">

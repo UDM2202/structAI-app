@@ -3,12 +3,15 @@
 // pages in project mode (utils/designMode.js): saves made from them belong to
 // this project. Lists the project's designs; Team and Settings live on the
 // project details page.
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FiArrowRight, FiExternalLink, FiSettings, FiLock, FiHome, FiMessageSquare, FiLayers, FiBarChart2, FiColumns, FiSquare, FiTriangle } from 'react-icons/fi'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { QUICK_ELEMENTS, startProjectDesign } from '../../utils/designMode'
-import { listForProject, designRoute, designState, ELEMENTS } from '../../utils/savedDesigns'
+import { listForProject, openDesign, ELEMENTS } from '../../utils/savedDesigns'
+import useStoreRefresh from '../../utils/useStoreRefresh'
+import { syncOrgs } from '../../utils/orgStore'
+import { syncProjects } from '../../utils/projectStore'
 import { ALL_WS } from '../../utils/projects'
 import { can, roleLabel } from '../../utils/orgRbac'
 import { Panel, Btn, Th, Empty, RoleBadge, SectionHeading, CARD_CLASS } from '../org/orgUi'
@@ -24,7 +27,15 @@ export default function ProjectDesignHub() {
   const navigate = useNavigate()
   const { listUserProjects } = useWorkspace()
   const { user } = useAuth()
+  const version = useStoreRefresh()   // re-read when a server sync brings changes
   const project = listUserProjects(ALL_WS).find((p) => p.id === projectId) || null
+  // opened by link before this browser has the project: fetch it first
+  const [checked, setChecked] = useState(!!project)
+  useEffect(() => {
+    if (checked) return
+    syncOrgs(user).then(() => syncProjects(user)).finally(() => setChecked(true))
+  }, [checked, user])
+  const [openErr, setOpenErr] = useState('')
   // role read from the organisation store, like the project list above (state can lag behind storage)
   const role = project?.workspace_id ? roleIn(project.workspace_id, user) : 'owner'
   const mayDesign = !project?.workspace_id || can(role, 'project.edit')
@@ -34,8 +45,10 @@ export default function ProjectDesignHub() {
     if (project && mayDesign) startProjectDesign(project)
   }, [project?.id, project?.name, mayDesign]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // storage read per project
-  const designs = useMemo(() => listForProject(projectId), [projectId])
+  // storage read per project (and again after each sync)
+  const designs = useMemo(() => listForProject(projectId), [projectId, version]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!project && !checked) return <Empty>Loading the project…</Empty>
 
   if (!project) {
     return (
@@ -103,6 +116,7 @@ export default function ProjectDesignHub() {
       )}
 
       <Panel index={mayDesign ? '02' : '01'} title={`Designs in this project · ${designs.length}`} bodyClass="">
+        {openErr && <p role="alert" className="border-b border-[#e2e8f0] px-4 py-2 text-sm text-red-600 dark:border-[#334155] dark:text-red-400">{openErr}</p>}
         {designs.length === 0 ? (
           <div className="px-4 py-10 text-center">
             <Empty>No designs in this project yet</Empty>
@@ -130,7 +144,7 @@ export default function ProjectDesignHub() {
                     <td className="px-4 py-2.5 text-sm text-[#0F172A] dark:text-white">{d.owner_name || '-'}</td>
                     <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-[#64748b] dark:text-[#94a3b8]">{fmtTs(d.saved_at)}</td>
                     <td className="px-4 py-2.5 text-right">
-                      <Btn size="sm" onClick={() => navigate(designRoute(d, d.element), { state: designState(d) })}><FiExternalLink /> Open</Btn>
+                      <Btn size="sm" onClick={async () => setOpenErr((await openDesign(navigate, d)) || '')}><FiExternalLink /> Open</Btn>
                     </td>
                   </tr>
                 ))}

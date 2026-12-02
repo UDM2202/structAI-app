@@ -16,7 +16,8 @@ import { Avatar } from '../../components/ui/UserMenu'
 import { useAuth } from '../../contexts/AuthContext'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { ALL_WS, PERSONAL_WS, isPersonal } from '../../utils/projects'
-import { listForProject, assignToProject, deleteDesign, designRoute, designState, ELEMENTS } from '../../utils/savedDesigns'
+import { listForProject, assignToProject, deleteDesign, openDesign, preloadStates, ELEMENTS } from '../../utils/savedDesigns'
+import useStoreRefresh from '../../utils/useStoreRefresh'
 import { getMembers } from '../../utils/orgStore'
 import { can, PERMISSIONS, ROLE_ORDER } from '../../utils/orgRbac'
 import { projectHubPath } from '../../utils/designMode'
@@ -70,12 +71,15 @@ export default function ProjectPage() {
   const [, setVersion] = useState(0)
   const [msg, setMsg] = useState(null)
   const refresh = () => setVersion((v) => v + 1)
+  useStoreRefresh()   // re-render when a server sync brings changes
 
   const project = listUserProjects(ALL_WS).find((p) => p.id === projectId) || null
   const role = project?.workspace_id ? workspaces.find((w) => w.id === project.workspace_id)?.userRole : null
   const owns = project && (!project.owner_id || project.owner_id === user?.id)
   const mayEdit = project && (project.workspace_id ? can(role, 'project.edit') : owns)
-  const mayDelete = project && (project.workspace_id ? can(role, 'project.delete') : owns)
+  // server projects carry the API's answer; browser-only ones: its owner, or the organisation's Owner
+  const mayDelete = project && (project.server_id ? !!project.can_delete : (owns || (!!project.workspace_id && can(role, 'project.delete'))))
+  const mayMove = project && (project.server_id ? !!project.can_move : owns)
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'overview'
   const setTab = (id) => setParams(id === 'overview' ? {} : { tab: id }, { replace: true })
 
@@ -160,7 +164,7 @@ export default function ProjectPage() {
         )}
         {tab === 'team' && <Team project={project} user={user} />}
         {tab === 'settings' && (
-          <Settings project={project} workspaces={workspaces} mayEdit={mayEdit} mayDelete={mayDelete}
+          <Settings project={project} workspaces={workspaces} mayEdit={mayEdit} mayDelete={mayDelete} mayMove={mayMove}
             updateProject={updateProject} moveProject={moveProject} deleteProject={deleteProject}
             onMessage={(m) => { setMsg(m); refresh() }} navigate={navigate} />
         )}
@@ -246,7 +250,13 @@ const Status = ({ s }) => (s
 
 function Designs({ designs, hub, user, navigate, mayEdit, onChange, onDiscuss }) {
   const [deleting, setDeleting] = useState(null)
-  const mine = (d) => !d.owner_id || d.owner_id === user?.id
+  const [err, setErr] = useState('')
+  // who saved it; for designs on the server also the project's Owner / Admin (can_delete)
+  const mine = (d) => !d.owner_id || d.owner_id === user?.id || !!d.can_delete
+  const run = async (fn, okText) => {
+    setErr('')
+    try { await fn(); onChange(okText) } catch (e) { setErr(e.message) }
+  }
   return (
     <>
       <Panel index="01" title={`Designs · ${designs.length}`} bodyClass=""
@@ -270,12 +280,12 @@ function Designs({ designs, hub, user, navigate, mayEdit, onChange, onDiscuss })
                     <td className="px-4 py-2.5 font-mono text-xs tabular-nums text-[#64748b] dark:text-[#94a3b8]">{fmtTs(d.saved_at)}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1.5">
-                        <Btn size="sm" onClick={() => navigate(designRoute(d, d.element), { state: designState(d) })}><FiExternalLink /> Open</Btn>
+                        <Btn size="sm" onClick={async () => setErr((await openDesign(navigate, d)) || '')}><FiExternalLink /> Open</Btn>
                         <Btn size="sm" onClick={() => onDiscuss(d)} aria-label="Discuss design"><FiMessageSquare /> Discuss</Btn>
                         {mine(d) && (
                           <>
                             <Btn size="sm" title="Move back to Quick Design" aria-label="Remove from project"
-                              onClick={() => { assignToProject(d.element, d.id, null); onChange(`“${d.name}” moved back to Quick Design.`) }}><FiCornerUpLeft /></Btn>
+                              onClick={() => run(() => assignToProject(d.element, d.id, null), `“${d.name}” moved back to Quick Design.`)}><FiCornerUpLeft /></Btn>
                             <Btn size="sm" variant="dangerOutline" aria-label="Delete design" onClick={() => setDeleting(d)}><FiTrash2 /></Btn>
                           </>
                         )}
@@ -288,11 +298,12 @@ function Designs({ designs, hub, user, navigate, mayEdit, onChange, onDiscuss })
           </div>
         )}
       </Panel>
-      <p className="font-mono text-xs text-[#64748b] dark:text-[#94a3b8]">Everyone with access to the project can open its designs; only the person who saved a design can remove or delete it.</p>
+      {err && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{err}</p>}
+      <p className="font-mono text-xs text-[#64748b] dark:text-[#94a3b8]">Everyone with access to the project can open its designs; the person who saved a design (or the project&apos;s Owner / an Admin) can remove or delete it.</p>
       {deleting && (
         <Modal title="Delete design" onClose={() => setDeleting(null)}
           footer={<><Btn onClick={() => setDeleting(null)}>Cancel</Btn>
-            <Btn variant="danger" onClick={() => { deleteDesign(deleting.element, deleting.id); setDeleting(null); onChange(`“${deleting.name}” deleted.`) }}>Delete</Btn></>}>
+            <Btn variant="danger" onClick={() => { const d = deleting; setDeleting(null); run(() => deleteDesign(d.element, d.id), `“${d.name}” deleted.`) }}>Delete</Btn></>}>
           <p>Delete “{deleting.name}”? The saved result and its report are removed.</p>
         </Modal>
       )}
@@ -354,7 +365,7 @@ function Team({ project, user }) {
 
 const pick = (p) => ({ name: p.name || '', project_type: p.project_type || 'other', location: p.location || '', description: p.description || '' })
 
-function Settings({ project, workspaces, mayEdit, mayDelete, updateProject, moveProject, deleteProject, onMessage, navigate }) {
+function Settings({ project, workspaces, mayEdit, mayDelete, mayMove, updateProject, moveProject, deleteProject, onMessage, navigate }) {
   const [form, setForm] = useState(() => pick(project))
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState(null) // 'move' | 'delete'
@@ -368,7 +379,8 @@ function Settings({ project, workspaces, mayEdit, mayDelete, updateProject, move
     onMessage(res.success ? { tone: 'ok', text: 'Project details saved.' } : { tone: 'error', text: res.error })
   }
 
-  const exportJson = () => {
+  const exportJson = async () => {
+    await preloadStates(listForProject(project.id))   // server designs: fetch their reports first
     const data = { app: 'SDH (Sphere Design Hub)', exported_at: new Date().toISOString(), project, designs: listForProject(project.id) }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a')
@@ -399,8 +411,8 @@ function Settings({ project, workspaces, mayEdit, mayDelete, updateProject, move
 
       <Panel index="02" title="Project actions" bodyClass="divide-y divide-[#e2e8f0] dark:divide-[#334155]">
         <Row title={isPersonal(project) ? 'Move into an organisation' : 'Move project'}
-          text={isPersonal(project) ? 'Share it with an organisation you belong to (your role there must be Editor or above).' : `It is in ${project.organisation_name}. Move it to another organisation or back to Personal.`}
-          action={<Btn onClick={() => setDialog('move')} disabled={!mayEdit}><FiRepeat /> Move</Btn>} />
+          text={`${isPersonal(project) ? 'Share it with an organisation you belong to.' : `It is in ${project.organisation_name}. Move it to another organisation or back to Personal.`} Only the project’s owner can move it, into an organisation where they are Owner or Admin.`}
+          action={<Btn onClick={() => setDialog('move')} disabled={!mayMove}><FiRepeat /> Move</Btn>} />
         <Row title={archived ? 'Restore project' : 'Archive project'}
           text={archived ? 'Bring it back to the active projects list.' : 'Hide it from the active list; nothing is deleted and it can be restored.'}
           action={<Btn disabled={!mayEdit} onClick={async () => {
@@ -433,10 +445,11 @@ function Settings({ project, workspaces, mayEdit, mayDelete, updateProject, move
       {dialog === 'delete' && (
         <DeleteDialog project={project} onClose={() => setDialog(null)}
           onConfirm={async () => {
-            const designs = listForProject(project.id)
+            // server designs are copied back to Quick Design by deleteProject; browser ones are detached here
+            const designs = listForProject(project.id).filter((d) => !d.server_id)
             const res = await deleteProject(project.id)
             if (!res.success) { setDialog(null); onMessage({ tone: 'error', text: res.error }); return }
-            designs.forEach((d) => assignToProject(d.element, d.id, null))
+            for (const d of designs) await assignToProject(d.element, d.id, null)
             navigate('/workspace/all/projects')
           }} />
       )}
@@ -459,7 +472,7 @@ function Row({ title, text, action }) {
 function MoveDialog({ project, workspaces, onClose, onMove }) {
   const targets = [
     ...(isPersonal(project) ? [] : [{ value: PERSONAL_WS, label: 'Personal (no organisation)' }]),
-    ...workspaces.filter((w) => w.id !== project.workspace_id && can(w.userRole, 'project.create')).map((w) => ({ value: w.id, label: w.name })),
+    ...workspaces.filter((w) => w.id !== project.workspace_id && can(w.userRole, 'project.move')).map((w) => ({ value: w.id, label: w.name })),
   ]
   const [to, setTo] = useState('')
   return (
