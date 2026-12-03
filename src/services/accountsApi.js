@@ -298,6 +298,7 @@ export const communityApi = {
   // professional network
   network: () => request(`${C}/network/`),                         // { connections, received, sent }
   suggestions: (limit) => request(`${C}/network/suggestions/`, { query: { limit } }),
+  nearestPlace: (lat, lng) => request(`${C}/places/nearest/`, { query: { lat, lng } }),   // { place: { city, country_code, distance_km } | null }
   // (each change tells the notification bell to re-read the invitations)
   connect: (username, message) => networkChanged(request(`${C}/network/${encodeURIComponent(username)}/`, { method: 'POST', body: { message } })),
   acceptConnection: (username) => networkChanged(request(`${C}/network/${encodeURIComponent(username)}/accept/`, { method: 'POST' })),

@@ -115,7 +115,10 @@ const FAILED = 'org_server_failed_invites';   // { [org id]: [{ id, email, statu
 const online = () => !!getTokens()?.access;
 const sid = (orgId) => orgs().find((o) => o.id === orgId)?.server_id ?? null;
 const localId = (serverId) => `srv-${serverId}`;
-const errText = (e) => e?.message || 'The server refused the change.';
+const errText = (e) => {
+  if (e?.name === 'QuotaExceededError') return "This browser's storage for the site is full, so the organisation list could not be saved.";
+  return e?.message || 'The server refused the change.';
+};
 
 // Re-id an organisation everywhere this browser refers to it.
 function renameOrg(fromId, toId) {
@@ -271,8 +274,9 @@ export function syncOrgs(user, { fresh = false } = {}) {
 async function viaServer(user, call) {
   let out;
   try { out = await call(); } catch (e) { return fail(errText(e)); }
-  await syncOrgs(user, { fresh: true });
-  return { ok: true, out };
+  const sync = await syncOrgs(user, { fresh: true });
+  if (sync && !sync.success) console.warn('Organisation refresh failed after a change:', sync.error);
+  return { ok: true, out, sync };
 }
 
 // Organisations the user belongs to, each with the user's role and counts.
@@ -348,7 +352,7 @@ export async function createOrg(user, data) {
     });
     if (!r.ok) return r;
     const org = orgs().find((o) => o.server_id === r.out.id);
-    if (!org) return fail('The organisation was created, but could not be read back. Reload the page.');
+    if (!org) return fail(`The organisation was created, but could not be read back${r.sync?.error ? `: ${r.sync.error}` : '.'} Reload the page.`);
     audit(org.id, user, 'org.create', name, 'Organisation created; creator is Owner');
     return { success: true, org };
   }

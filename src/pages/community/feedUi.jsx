@@ -9,7 +9,7 @@ import { communityApi } from '../../services/accountsApi'
 import { ELEMENTS } from '../../utils/savedDesigns'
 import { Avatar, RichText } from './communityUi'
 import { timeAgo, STATUS_CLS, REACTIONS, CARD } from './community'
-import { CLOSENESS, COUNTRIES, placeLabel, distanceLabel, currentPosition } from './location'
+import { CLOSENESS, COUNTRIES, placeLabel, distanceLabel, currentPosition, coordLabel } from './location'
 
 const R = Object.fromEntries(REACTIONS.map((r) => [r.key, r]))
 
@@ -203,9 +203,17 @@ export function LocationEditor({ value, onChange }) {
   const locate = async () => {
     setBusy(true); setMsg('')
     try {
-      const pos = await currentPosition()
-      onChange({ ...value, ...pos })
-      setMsg('Position added (rounded to about 10 km). Check the city and country.')
+      const pos = await currentPosition({ fresh: hasPos })   // "Update": ask the device again, not its cached fix
+      const same = hasPos && pos.latitude === value.latitude && pos.longitude === value.longitude
+      // nearest major city from the server's list (older API, or nothing within 75 km: city left as typed)
+      const place = await communityApi.nearestPlace(pos.latitude, pos.longitude).then((r) => r?.place).catch(() => null)
+      const fill = place && (place.city !== value.city || place.country_code !== value.country_code)
+      onChange({ ...value, ...pos, ...(fill ? { city: place.city, country_code: place.country_code } : {}) })
+      const where = coordLabel(pos.latitude, pos.longitude)
+      const city = place ? ` Nearest listed city: ${place.city}${place.distance_km >= 15 ? ` (about ${place.distance_km} km away)` : ''}${fill ? ', filled in below' : ''}.` : ' No listed city near it: type your city.'
+      setMsg(same && !fill
+        ? `Your position is unchanged: ${where} (rounded to about 10 km).${city}`
+        : `Position found: ${where} (rounded to about 10 km).${city} Check it, then save.`)
     } catch (e) { setMsg(e.message) }
     setBusy(false)
   }
