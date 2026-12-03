@@ -105,7 +105,7 @@ export default function NotificationsPage() {
                   <button type="button" onClick={() => open(n)} className="block w-full text-left">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-[#0F172A] dark:text-white">{n.title}</span>
-                      <span className="rounded bg-[#f1f5f9] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748b] dark:bg-[#0f172a] dark:text-[#94a3b8]">{KIND[n.type] || 'Update'}</span>
+                      <span className="rounded bg-[#f1f5f9] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748b] dark:bg-[#0f172a] dark:text-[#94a3b8]">{n.scope === 'project' ? 'Project' : KIND[n.type] || 'Update'}</span>
                       {!n.read && <span className="h-2 w-2 rounded-full bg-[#0A2F44] dark:bg-[#66a4c2]" aria-label="Unread" />}
                     </span>
                     <span className="mt-0.5 block text-sm text-[#475569] dark:text-[#cbd5e1]">{n.message}</span>

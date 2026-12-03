@@ -1,8 +1,8 @@
 // Build-time prerender of the public pages (run after `vite build` and
 // `vite build --ssr src/public/entry-server.jsx --outDir dist-ssr`).
-//   dist/index.html            app shell for "/" (dashboard or login), INDEXED:
-//                              search title/description, Open Graph, JSON-LD
-//   dist/robots.txt, dist/sitemap.xml   ("/" + the public pages)
+//   dist/index.html            app shell for "/" (dashboard; signed out -> /about),
+//                              canonical /about, Open Graph, JSON-LD
+//   dist/robots.txt, dist/sitemap.xml   (the public pages)
 //   dist/<slug>.html           each public page (served at /<slug> by cleanUrls)
 //   dist/404.html              real 404 page for unknown URLs
 //   dist/app.html              empty app shell, noindex. Served at /app (cleanUrls), so
@@ -86,12 +86,15 @@ write("app.html", page({ title: PRODUCT, description: `${PRODUCT} app.` }, { noi
 // index.html: "/" (dashboard, or the sign-in page when signed out). This is the
 // page search engines and link previews read for the site itself; the tags
 // below are in the head only, nothing extra is shown on screen.
-const home = { path: "/", title: HOME_TITLE, description: HOME_DESCRIPTION };
+// Search results should open the About page: "/" sends signed-out visitors
+// there (src/main.jsx), and its canonical / og:url point at /about so search
+// engines list /about for the site.
+const home = { path: "/about", title: HOME_TITLE, description: HOME_DESCRIPTION };
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
   name: PRODUCT,
-  url: `${SITE_URL}/`,
+  url: `${SITE_URL}/about`,
   description: HOME_DESCRIPTION,
   applicationCategory: "EngineeringApplication",
   operatingSystem: "Any (web browser)",
@@ -107,7 +110,7 @@ write("index.html", page(home, {
 // (they are noindex); they are not blocked either, so crawlers can see the noindex.
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 const lastmod = new Date(`${LAST_UPDATED} UTC`).toISOString().slice(0, 10);
-const urls = ["/", ...PUBLIC_ROUTES.map((r) => r.path)];
+const urls = PUBLIC_ROUTES.map((r) => r.path);   // "/" left out: it is the app (or a redirect to /about)
 write("sitemap.xml", [
   `<?xml version="1.0" encoding="UTF-8"?>`,
   `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,

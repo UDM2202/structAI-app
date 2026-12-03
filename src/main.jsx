@@ -17,6 +17,15 @@ installScrollbars()
 const root = document.getElementById('root')
 const path = window.location.pathname
 
+// "/" is where search results and typed addresses land: signed in -> the app
+// (dashboard); signed out -> the About page, which has Sign in / Sign up.
+const signedIn = () => {
+  try { return !!(localStorage.getItem('auth_tokens') || sessionStorage.getItem('auth_tokens')) } catch { return false }
+}
+if (path === '/' && !signedIn()) {
+  window.location.replace('/about' + window.location.search + window.location.hash)
+} else
+
 if (publicRoute(path) || document.documentElement.dataset.page === '404') {
   import('./public/PublicApp.jsx').then((mod) => {
     const PublicApp = mod.default

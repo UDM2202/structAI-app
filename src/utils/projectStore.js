@@ -47,6 +47,9 @@ function toLocal(p, user, prev = {}) {
     created_by_name: p.created_by || '',
     created_at: p.created_at, updated_at: p.updated_at,
     design_count: p.design_count, can_edit: p.can_edit, can_delete: p.can_delete, can_move: p.can_move,
+    // invited from outside the organisation to this project only (Editor / Viewer)
+    external: !!p.external, project_role: p.project_role || null,
+    can_manage_collaborators: !!p.can_manage_collaborators, org_name: p.organization_name || null,
   };
 }
 

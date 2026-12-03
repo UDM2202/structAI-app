@@ -68,6 +68,7 @@ export default function SiteChrome({ children, nav = "calculators" }) {
             {nav !== "modules" && <a href="/about">About</a>}
             <a href="/methodology">Methodology</a>
             <a href={LOGIN_URL} className="ab-nav__cta">Sign in</a>
+            <a href={SIGNUP_URL} className="ab-nav__cta ab-nav__cta--solid">Sign up</a>
             <button type="button" onClick={toggleTheme} className="ab-theme" aria-label="Switch between light and dark mode">
               <span aria-hidden="true" className="ab-logo--light">Dark</span>
               <span aria-hidden="true" className="ab-logo--dark">Light</span>

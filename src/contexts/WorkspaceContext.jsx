@@ -137,12 +137,13 @@ export const WorkspaceProvider = ({ children }) => {
     const orgs = orgStore.listOrgsForUser(user);
     const orgIds = new Set(orgs.map((w) => w.id));
     const mine = (p) => !p.owner_id || p.owner_id === user?.id;
+    // external collaborators see the one project they were invited to, not its organisation
     const visible = all.filter((p) =>
-      p.workspace_id ? orgIds.has(p.workspace_id) : mine(p));
+      p.workspace_id ? (orgIds.has(p.workspace_id) || p.external) : mine(p));
     const picked = scope === ALL_WS ? visible
       : scope === PERSONAL_WS ? visible.filter((p) => !p.workspace_id)
       : visible.filter((p) => p.workspace_id === scope);
-    return picked.map((p) => ({ ...p, organisation_name: orgs.find((w) => w.id === p.workspace_id)?.name || null }));
+    return picked.map((p) => ({ ...p, organisation_name: orgs.find((w) => w.id === p.workspace_id)?.name || p.org_name || null }));
   };
 
   // Move a project into an organisation, or back to personal (target null).
