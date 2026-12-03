@@ -27,17 +27,20 @@ export const CLOSENESS = {
   world: null,
 }
 
+// "6.5° N, 3.4° E"
+export const coordLabel = (lat, lng) => `${Math.abs(lat).toFixed(1)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lng).toFixed(1)}° ${lng < 0 ? 'W' : 'E'}`
+
 export const distanceLabel = (km) => (km == null ? '' : km < 15 ? 'under 15 km away' : `about ${km < 100 ? Math.round(km / 5) * 5 : Math.round(km / 10) * 10} km away`)
 
 // The browser's position, rounded to 0.1 deg (about 10 km) before anything
 // is kept. Resolves to { latitude, longitude } or rejects with a message.
-export function currentPosition() {
+export function currentPosition({ fresh = false } = {}) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) { reject(new Error('This browser cannot share its location.')); return }
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ latitude: Math.round(p.coords.latitude * 10) / 10, longitude: Math.round(p.coords.longitude * 10) / 10 }),
       (e) => reject(new Error(e.code === 1 ? 'Location permission was refused. You can still type your city.' : 'Your location could not be found.')),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 3600000 },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: fresh ? 0 : 3600000 },
     )
   })
 }
