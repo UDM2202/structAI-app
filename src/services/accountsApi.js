@@ -243,6 +243,15 @@ export const projectApi = {
   moveDesign: (id, project) => request(`${P}/designs/${id}/`, { method: 'PATCH', body: { project } }), // project null = to Quick Design
   deleteDesign: (id) => request(`${P}/designs/${id}/`, { method: 'DELETE' }),
   review: (id, body) => request(`${P}/designs/${id}/review/`, { method: 'POST', body }),   // { action, person, note }
+  // external collaborators: people from outside the organisation, on one project only (Editor / Viewer)
+  collaborators: (pid) => request(`${P}/${pid}/collaborators/`),   // { can_manage, collaborators, invites, team, organisation_name }
+  inviteCollaborator: (pid, who, role) => request(`${P}/${pid}/collaborators/`, { method: 'POST', body: { who, role } }),
+  setCollaboratorRole: (pid, userId, role) => request(`${P}/${pid}/collaborators/${userId}/`, { method: 'PATCH', body: { role } }),
+  removeCollaborator: (pid, userId) => request(`${P}/${pid}/collaborators/${userId}/`, { method: 'DELETE' }),   // own id = leave
+  cancelCollaboratorInvite: (pid, inviteId) => request(`${P}/${pid}/collaborators/invites/${inviteId}/`, { method: 'DELETE' }),
+  // the invitee answers (the web frontend's endpoints)
+  acceptInvite: (token) => request(`/api/projects/invite/accept/${token}/`, { method: 'POST' }),
+  declineInvite: (token) => request(`/api/projects/invite/reject/${token}/`, { method: 'POST' }),
 };
 
 // ------------------------------------------------- external designs (SDH Sync)

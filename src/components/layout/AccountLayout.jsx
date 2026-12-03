@@ -31,7 +31,7 @@ import { endQuickDesign } from '../../utils/designMode'
 // Design, New Project, Projects, ...) and the header with notifications and
 // the account menu. Used by the dashboard and the account pages (Profile,
 // Settings, Help) so they do not show the element sidebar: elements are
-// reached through New Design / a project, not from these pages.
+// reached through Quick Design / a project, not from these pages.
 const AccountLayout = ({ title, subtitle, children }) => {
   const { user, logout } = useAuth()
   const { isDarkMode, toggleDarkMode } = useTheme()
@@ -64,7 +64,7 @@ const AccountLayout = ({ title, subtitle, children }) => {
   const tabs = [
     { name: 'Dashboard', icon: FiGrid, path: '/dashboard' },
     { name: 'Organization', icon: FiShield, path: '/organisations', match: /^\/(organisations|workspace\/(?!personal|all)[^/]+(\/(members|team|settings))?$|workspace\/create)/ },
-    { name: 'New Design', icon: FiEdit3, path: '/quick-design' },
+    { name: 'Quick Design', icon: FiEdit3, path: '/quick-design' },
     { name: 'Co-designer', icon: FiCpu, path: '/co-designer' },
     { name: 'New Project', icon: FiPlus, path: `/workspace/${PERSONAL_WS}/projects/new` },
     { name: 'Projects', icon: FiFolder, path: `/workspace/${ALL_WS}/projects` },

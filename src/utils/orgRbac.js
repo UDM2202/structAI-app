@@ -62,7 +62,7 @@ export const assignableRoles = (actorRole) => {
   return [];
 };
 
-export const roleLabel = (role) => ROLE_DEFS[role]?.label || role || '-';
+export const roleLabel = (role) => ROLE_DEFS[role]?.label || (role ? role[0].toUpperCase() + role.slice(1) : '-');   // e.g. a project Viewer
 
 // Short, stable reference shown in the UI ("ORG-LZ4K2Q").
 export const orgCode = (id) => {

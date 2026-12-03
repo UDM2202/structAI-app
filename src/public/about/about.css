@@ -81,6 +81,8 @@
 .ab-nav a { text-decoration: none; color: var(--ab-ink-2); }
 .ab-nav a:hover { color: var(--ab-ink); }
 .ab-nav__cta { border: 1px solid var(--ab-rule-strong); padding: .45rem .8rem; color: var(--ab-ink) !important; }
+.ab-nav__cta--solid { background: var(--ab-accent); border-color: var(--ab-accent); color: var(--ab-on-accent) !important; }
+.ab-nav__cta--solid:hover { background: var(--ab-ink); border-color: var(--ab-ink); color: var(--ab-bg) !important; }
 .ab-theme { background: none; border: 1px solid var(--ab-rule); color: var(--ab-ink-3); padding: .45rem .6rem; cursor: pointer; }
 .ab-theme:hover { color: var(--ab-ink); border-color: var(--ab-rule-strong); }
 @media (max-width: 40rem) {
@@ -102,6 +104,7 @@
 .ab-btn:hover { background: var(--ab-surface); }
 .ab-btn--solid { background: var(--ab-accent); border-color: var(--ab-accent); color: var(--ab-on-accent) !important; }
 .ab-btn--solid:hover { background: var(--ab-ink); border-color: var(--ab-ink); color: var(--ab-bg) !important; }
+.ab-btn--quiet { border-color: transparent; }
 .ab .beam-figure { min-width: 0; }
 
 /* fact strip */

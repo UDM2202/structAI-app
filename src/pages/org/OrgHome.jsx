@@ -28,7 +28,7 @@ export default function OrgHome() {
   }, [user])
 
   const orgs = store.listOrgsForUser(user)
-  const invites = store.listInvitesForUser(user)
+  const invites = store.listInvitesForUser(user).filter((v) => v.kind !== 'project')   // project invitations (external collaborators): bell and /notifications
   const [acting, setActing] = useState(null)
 
   const act = async (pending, okText, go, key) => {

@@ -152,7 +152,7 @@ export default function Help() {
         <section className={`${CARD} p-5`}>
           <h2 className={TITLE}>Getting started</h2>
           <ol className={`mt-3 list-decimal space-y-1.5 pl-5 text-sm ${MAIN}`}>
-            <li>Start a design: <Link to="/quick-design" className={LINK}>New Design</Link> for a single element on its own, or open a project from <Link to="/workspace/all/projects" className={LINK}>Projects</Link> and pick an element in its design hub. Fields start from sensible defaults.</li>
+            <li>Start a design: <Link to="/quick-design" className={LINK}>Quick Design</Link> for a single element on its own, or open a project from <Link to="/workspace/all/projects" className={LINK}>Projects</Link> and pick an element in its design hub. Fields start from sensible defaults.</li>
             <li>Press the proceed button at the bottom. The design runs and opens the results page.</li>
             <li>Read the Overview, then the tab for each check. A failed check is named, with the numbers behind it.</li>
             <li>Press Save to keep the design (inside a project it is saved to that project), or Download for a PDF with a cover page. Quick designs can be added to a project later.</li>

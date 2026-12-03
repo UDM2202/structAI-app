@@ -20,7 +20,7 @@
 // The key names predate this file (other pages read them) and are kept.
 
 import { can, canManage, assignableRoles, roleLabel } from './orgRbac';
-import { orgApi, getTokens, tokenUserId } from '../services/accountsApi';
+import { orgApi, projectApi, getTokens, tokenUserId } from '../services/accountsApi';
 
 const K = { orgs: 'mock_workspaces', members: 'mock_members', projects: 'mock_projects', audit: 'org_audit', users: 'local_users' };
 const AUDIT_MAX = 300;
@@ -186,7 +186,10 @@ async function readOffers() {
   }));
   const transfers = org.filter((n) => n.action_type === 'transfer' && n.transfer_id)
     .map((n) => ({ id: n.transfer_id, organization_name: n.title || '', from_user: n.actor || '', created_at: n.created_at }));
-  return { invites: invites.filter(Boolean), transfers };
+  // invitations to work on one project as an external collaborator
+  const projects = notes.filter((n) => n.entity === 'project' && n.action_type === 'invite' && n.token && (!n.invite_status || n.invite_status === 'pending'))
+    .map((n) => ({ token: n.token, project_id: n.project_id || null, project_name: n.title || '', organization_name: String(n.subtitle || '').replace(/^Organization:\s*/, ''), role: n.role || null, invited_by: n.actor || '', created_at: n.created_at }));
+  return { invites: invites.filter(Boolean), transfers, projects };
 }
 
 // Declined, expired and cancelled invitations of a server organisation (Owner / Admins see them).
@@ -202,8 +205,10 @@ export function syncOrgs(user, { fresh = false } = {}) {
   inFlight = (async () => {
     try {
       migrate(user);
-      const flat = (s) => [...(s.your_organizations || []), ...(s.member_organizations || []), ...(s.external_organizations || [])]
-        .filter((o) => !o.is_personal);   // the server's personal organisation = the app's personal space
+      // external_organizations = "guest": an external collaborator on one of its
+      // projects. They see that project only (projectStore), not the organisation.
+      const flat = (s) => [...(s.your_organizations || []), ...(s.member_organizations || [])]
+        .filter((o) => !o.is_personal && o.role !== 'guest');   // the server's personal organisation = the app's personal space
       let list = flat(await orgApi.list());
       if (await uploadLocalOrgs(user, list)) list = flat(await orgApi.list());
 
@@ -225,7 +230,7 @@ export function syncOrgs(user, { fresh = false } = {}) {
           owner_name: owner?.username || o.owner_username || '',
           pending_transfer: d.pending_transfer || null,
         });
-        for (const m of d.members || []) {
+        for (const m of (d.members || []).filter((x) => x.role !== 'guest')) {   // external collaborators: on the project's Team tab
           rows.push({
             id: `srvm-${o.id}-${m.id}`, workspace_id: id, server_user_id: m.id,
             user_id: m.is_you ? user.id : `user_srv_${m.id}`,
@@ -324,6 +329,11 @@ export function listInvitesForUser(user) {
     ...(offers.transfers || []).map((t) => ({
       id: `tr:${t.id}`, kind: 'transfer', role: 'owner', invited_by_name: t.from_user || '',
       invited_at: t.created_at, org: { id: t.organization_id ? localId(t.organization_id) : null, name: t.organization_name },
+    })),
+    ...(offers.projects || []).map((v) => ({
+      id: `pinv:${v.token}`, kind: 'project', role: v.role || 'viewer', invited_by_name: v.invited_by || '',
+      invited_at: v.created_at, org: { id: null, name: v.organization_name },
+      project: { id: v.project_id ? `sp-${v.project_id}` : null, server_id: v.project_id, name: v.project_name },
     })),
   ];
   const all = orgs();
@@ -442,8 +452,18 @@ export async function inviteMember(user, orgId, email, role) {
   return { success: true, member: row };
 }
 
-// id from listInvitesForUser: "inv:<uuid>" / "tr:<id>" (server) or a local member row id
+// id from listInvitesForUser: "inv:<uuid>" / "tr:<id>" / "pinv:<token>" (server) or a local member row id
 async function respond(user, id, accept) {
+  if (id.startsWith('pinv:')) {   // one project, as an external collaborator
+    const offer = listInvitesForUser(user).find((x) => x.id === id);
+    try { await (accept ? projectApi.acceptInvite(id.slice(5)) : projectApi.declineInvite(id.slice(5))); } catch (e) { return fail(errText(e)); }
+    write(OFFERS, { ...read(OFFERS, {}), projects: (read(OFFERS, {}).projects || []).filter((v) => `pinv:${v.token}` !== id) });
+    if (!accept) return { success: true };
+    const { syncProjects } = await import('./projectStore');   // (projectStore does not import this file's functions)
+    await syncProjects(user, { fresh: true });
+    const p = offer?.project;
+    return { success: true, to: p?.server_id ? `/workspace/all/projects/sp-${p.server_id}` : '/workspace/all/projects' };
+  }
   if (id.startsWith('inv:') || id.startsWith('tr:')) {
     const offer = listInvitesForUser(user).find((x) => x.id === id);
     const isTransfer = id.startsWith('tr:');

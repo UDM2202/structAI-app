@@ -23,6 +23,8 @@ import { can, PERMISSIONS, ROLE_ORDER } from '../../utils/orgRbac'
 import { projectHubPath } from '../../utils/designMode'
 import { Panel, Btn, Field, TextInput, TextArea, Notice, Modal, Th, Empty, RoleBadge, ConfirmLabel } from '../org/orgUi'
 import { fmtDate, fmtTs, accountFor } from '../org/orgFormat'
+import CollaboratorsPanel from './CollaboratorsPanel'
+import { useCollaborators, chatPeople } from './collaborators'
 
 const BLUEPRINT = {
   backgroundColor: '#0A2F44',
@@ -76,10 +78,12 @@ export default function ProjectPage() {
   const project = listUserProjects(ALL_WS).find((p) => p.id === projectId) || null
   const role = project?.workspace_id ? workspaces.find((w) => w.id === project.workspace_id)?.userRole : null
   const owns = project && (!project.owner_id || project.owner_id === user?.id)
-  const mayEdit = project && (project.workspace_id ? can(role, 'project.edit') : owns)
+  // external collaborators: their project role, as the API answers it
+  const mayEdit = project && (project.external ? !!project.can_edit : project.workspace_id ? can(role, 'project.edit') : owns)
   // server projects carry the API's answer; browser-only ones: its owner, or the organisation's Owner
   const mayDelete = project && (project.server_id ? !!project.can_delete : (owns || (!!project.workspace_id && can(role, 'project.delete'))))
   const mayMove = project && (project.server_id ? !!project.can_move : owns)
+  const collab = useCollaborators(project)   // external collaborators (and, for them, the team)
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'overview'
   const setTab = (id) => setParams(id === 'overview' ? {} : { tab: id }, { replace: true })
 
@@ -101,8 +105,8 @@ export default function ProjectPage() {
   const designs = listForProject(project.id)
   // people who can be @mentioned in the project's chat
   const chatMembers = project.workspace_id
-    ? getMembers(project.workspace_id).filter((m) => m.status === 'active' && m.user_id)
-      .map((m) => { const a = accountFor(m); return { id: m.user_id, name: a?.name || m.name, email: m.email, avatar: a?.avatar } })
+    ? chatPeople(getMembers(project.workspace_id).filter((m) => m.status === 'active' && m.user_id)
+      .map((m) => { const a = accountFor(m); return { id: m.user_id, name: a?.name || m.name, email: m.email, avatar: a?.avatar } }), collab.data, user)
     : [{ id: user.id, name: user.name || user.email, email: user.email, avatar: user.avatar }]
   const discussDesign = (d) => setParams({ tab: 'discussion', design: `${d.element}:${d.id}` }, { replace: true })
   const designParam = params.get('design')
@@ -162,7 +166,7 @@ export default function ProjectPage() {
               initialDesign={initialDesign ? { element: initialDesign.element, id: initialDesign.id, name: initialDesign.name } : null} />
           </div>
         )}
-        {tab === 'team' && <Team project={project} user={user} />}
+        {tab === 'team' && <Team project={project} user={user} collab={collab} />}
         {tab === 'settings' && (
           <Settings project={project} workspaces={workspaces} mayEdit={mayEdit} mayDelete={mayDelete} mayMove={mayMove}
             updateProject={updateProject} moveProject={moveProject} deleteProject={deleteProject}
@@ -311,7 +315,7 @@ function Designs({ designs, hub, user, navigate, mayEdit, onChange, onDiscuss })
   )
 }
 
-function Team({ project, user }) {
+function Team({ project, user, collab }) {
   if (isPersonal(project)) {
     return (
       <Panel index="01" title="Team">
@@ -320,6 +324,35 @@ function Team({ project, user }) {
           <p>This is a personal project: only you can see it. To work on it with others, move it into an organisation (Settings tab); its members then get access according to their role there.</p>
         </div>
       </Panel>
+    )
+  }
+  if (project.external) {
+    // a collaborator from outside the organisation: who they work with (names and roles only)
+    const team = [...(collab.data?.team || [])].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+    return (
+      <div className="space-y-4">
+        <Notice tone="info">
+          You were invited to this project from outside {project.organisation_name}, as {project.project_role === 'editor' ? 'an Editor' : 'a Viewer'}.
+          You can see this project, its designs and its discussion only.
+        </Notice>
+        <Panel index="01" title={`${project.organisation_name || 'Organisation'} team · ${team.length}`} bodyClass="">
+          <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">
+            {team.map((m) => (
+              <li key={m.user_id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <Avatar user={{ name: m.name }} size="md" />
+                  <div>
+                    <div className="text-sm font-medium text-[#0F172A] dark:text-white">{m.name}</div>
+                    <div className="font-mono text-xs text-[#64748b] dark:text-[#94a3b8]">@{m.username}</div>
+                  </div>
+                </div>
+                <RoleBadge role={m.role} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <CollaboratorsPanel project={project} user={user} collab={collab} />
+      </div>
     )
   }
   const members = getMembers(project.workspace_id).filter((m) => m.status === 'active')
@@ -359,6 +392,7 @@ function Team({ project, user }) {
         </div>
       </Panel>
       <p className="font-mono text-xs text-[#64748b] dark:text-[#94a3b8]">Project access follows organisation roles: Create = create / move in, Edit = edit and run designs, Delete = delete the project.</p>
+      <CollaboratorsPanel project={project} user={user} collab={collab} />
     </div>
   )
 }

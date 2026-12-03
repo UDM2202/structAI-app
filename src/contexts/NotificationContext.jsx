@@ -47,11 +47,14 @@ function buildNotifications(user, received = [], chats = []) {
     id: `invite:${inv.id}`,
     member_id: inv.id,
     type: 'invite',
+    scope: inv.kind === 'project' ? 'project' : 'organisation',
     status: 'pending',
-    title: inv.kind === 'transfer' ? 'Ownership offered' : 'Organisation invitation',
+    title: inv.kind === 'transfer' ? 'Ownership offered' : inv.kind === 'project' ? 'Project invitation' : 'Organisation invitation',
     message: inv.kind === 'transfer'
       ? `${inv.invited_by_name || 'The Owner'} offers you ownership of "${inv.org.name}"`
-      : `${inv.invited_by_name || 'A member'} invited you to join "${inv.org.name}" as ${roleLabel(inv.role)}`,
+      : inv.kind === 'project'
+        ? `${inv.invited_by_name || 'A member'} of ${inv.org.name || 'an organisation'} invited you to work on the project "${inv.project?.name || ''}" as ${roleLabel(inv.role)} (external collaborator: this project and its chat only)`
+        : `${inv.invited_by_name || 'A member'} invited you to join "${inv.org.name}" as ${roleLabel(inv.role)}`,
     workspace_id: inv.org.id,
     workspace_name: inv.org.name,
     role: roleLabel(inv.role),

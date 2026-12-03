@@ -17,6 +17,7 @@ import { can, roleLabel } from '../../utils/orgRbac'
 import { Panel, Btn, Th, Empty, RoleBadge, SectionHeading, CARD_CLASS } from '../org/orgUi'
 import { fmtTs, accountFor } from '../org/orgFormat'
 import { ChatBubble } from '../../components/chat/ProjectChat'
+import { useCollaborators, chatPeople } from './collaborators'
 import { useAuth } from '../../contexts/AuthContext'
 import { getMembers, roleIn } from '../../utils/orgStore'
 
@@ -37,8 +38,9 @@ export default function ProjectDesignHub() {
   }, [checked, user])
   const [openErr, setOpenErr] = useState('')
   // role read from the organisation store, like the project list above (state can lag behind storage)
-  const role = project?.workspace_id ? roleIn(project.workspace_id, user) : 'owner'
-  const mayDesign = !project?.workspace_id || can(role, 'project.edit')
+  // an external collaborator has no organisation role: their project role (Editor / Viewer) and the API's answer count
+  const role = project?.external ? project.project_role : project?.workspace_id ? roleIn(project.workspace_id, user) : 'owner'
+  const mayDesign = project?.external ? !!project.can_edit : (!project?.workspace_id || can(role, 'project.edit'))
   const detailsPath = `/workspace/${workspaceId}/projects/${projectId}`
 
   useEffect(() => {
@@ -47,6 +49,8 @@ export default function ProjectDesignHub() {
 
   // storage read per project (and again after each sync)
   const designs = useMemo(() => listForProject(projectId), [projectId, version]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const collab = useCollaborators(project)   // chat @mentions: the team + external collaborators
 
   if (!project && !checked) return <Empty>Loading the project…</Empty>
 
@@ -70,6 +74,7 @@ export default function ProjectDesignHub() {
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#64748b] dark:text-[#94a3b8]">
             <span>{project.organisation_name || 'Personal project'}</span>
             {project.workspace_id && <RoleBadge role={role} />}
+            {project.external && <span className="rounded border border-violet-300 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:border-violet-500/40 dark:text-violet-300" data-external-badge>External collaborator</span>}
             {project.location && <span>· {project.location}</span>}
             {project.project_type && <span className="font-mono text-xs uppercase">· {project.project_type}</span>}
           </div>
@@ -84,7 +89,9 @@ export default function ProjectDesignHub() {
       {!mayDesign && (
         <Panel title="Read-only">
           <p className="text-sm text-[#334155] dark:text-[#cbd5e1]">
-            Your role in {project.organisation_name} is {roleLabel(role)}: you can open this project&apos;s designs but not run new ones for it.
+            {project.external
+              ? <>You are a Viewer on this project (invited from outside {project.organisation_name}): you can open its designs and take part in its discussion, but not run new designs for it.</>
+              : <>Your role in {project.organisation_name} is {roleLabel(role)}: you can open this project&apos;s designs but not run new ones for it.</>}
           </p>
         </Panel>
       )}
@@ -156,8 +163,8 @@ export default function ProjectDesignHub() {
 
       <ChatBubble project={project} user={user} designs={designs}
         members={project.workspace_id
-          ? getMembers(project.workspace_id).filter((m) => m.status === 'active' && m.user_id)
-            .map((m) => { const a = accountFor(m); return { id: m.user_id, name: a?.name || m.name, email: m.email, avatar: a?.avatar } })
+          ? chatPeople(getMembers(project.workspace_id).filter((m) => m.status === 'active' && m.user_id)
+            .map((m) => { const a = accountFor(m); return { id: m.user_id, name: a?.name || m.name, email: m.email, avatar: a?.avatar } }), collab.data, user)
           : [{ id: user.id, name: user.name || user.email, email: user.email, avatar: user.avatar }]} />
     </div>
   )

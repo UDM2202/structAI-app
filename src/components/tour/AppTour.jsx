@@ -12,7 +12,7 @@ import { useAuth } from '../../contexts/AuthContext'
 
 const STEPS = [
   { title: 'Welcome to Sphere Design Hub', text: 'A quick look around: where to design, where your projects and reports live, and how to work with your team. It takes about a minute, and you can skip it at any time.' },
-  { target: '/quick-design', title: 'New Design', text: 'Design one element straight away: slab, beam, column, pad or combined footing, staircase. Each gives a full Eurocode 2 calculation report, drawings and a bar schedule.' },
+  { target: '/quick-design', title: 'Quick Design', text: 'Design one element straight away: slab, beam, column, pad or combined footing, staircase. Each gives a full Eurocode 2 calculation report, drawings and a bar schedule.' },
   { target: '/workspace/personal/projects/new', title: 'New Project', text: 'For a building, start a project. Its design hub keeps every element you design for it together, and you can share it with your team.' },
   { target: '/workspace/all/projects', title: 'Projects', text: 'All your projects, personal and in your organisations. Open one to design in it, see its designs, or talk about them in its Discussion.' },
   { target: '/organisations', title: 'Organization', text: 'Set up your company or team, invite colleagues and give each a role: Owner, Admin, Editor or Member.' },
