@@ -10,7 +10,7 @@ import { Field, TextInput, Notice } from '../org/orgUi'
 import { SecurityShell, Card } from './securityUi'
 import { useAccountFacts } from './useAccountFacts'
 
-function PasswordInput({ value, onChange, autoComplete }) {
+export function PasswordInput({ value, onChange, autoComplete }) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">

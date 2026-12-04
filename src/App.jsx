@@ -40,7 +40,7 @@ import ModerationPage from './pages/community/ModerationPage';
 import NetworkPage from './pages/community/NetworkPage';
 import CoDesignerPage from './pages/codesigner/CoDesignerPage';
 import ExternalDesignPage from './pages/external/ExternalDesignPage';
-import SDHAgentDownload from './pages/SDHAgentDownload';
+import ExtensionsPage from './pages/extensions/ExtensionsPage';
 import MainLayout from './components/layout/MainLayout';
 import ResultsDashboard from './pages/ResultsDashboard';
 import BeamInput from './pages/BeamInput';
@@ -508,11 +508,12 @@ function App() {
                       </ProtectedRoute>
                     } />
 
-                    <Route path="/sdh-agent" element={
+                    <Route path="/agent" element={
                       <ProtectedRoute>
-                        <SDHAgentDownload />
+                        <ExtensionsPage />
                       </ProtectedRoute>
                     } />
+                    <Route path="/sdh-agent" element={<Navigate to="/agent" replace />} />
 
                     {/* Legacy */}
                     <Route path="/workspace/:workspaceId/old" element={

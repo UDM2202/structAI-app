@@ -8,6 +8,7 @@ import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { QUICK_ELEMENTS, startQuickDesign } from '../../utils/designMode'
+import ToolTabs from '../../components/design/ToolTabs'
 import { listUnassigned, assignToProject, deleteDesign, designRoute, loadDesignState, ELEMENTS } from '../../utils/savedDesigns'
 import useStoreRefresh from '../../utils/useStoreRefresh'
 import { PERSONAL_WS, ALL_WS, projectWsId } from '../../utils/projects'
@@ -101,7 +102,8 @@ export default function QuickDesignHome() {
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
         <section>
-        <SectionHeading index="01" title={`Choose an element · ${QUICK_ELEMENTS.length}`} />
+        <SectionHeading index="01" title="Choose a tool" />
+        <ToolTabs internalCount={QUICK_ELEMENTS.length}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {QUICK_ELEMENTS.map((el) => {
             const Icon = ICONS[el.key] || FiLayers
@@ -130,6 +132,7 @@ export default function QuickDesignHome() {
             )
           })}
         </div>
+        </ToolTabs>
         </section>
 
         <Panel index="02" title={`Your quick designs · ${designs.length}`} bodyClass=""

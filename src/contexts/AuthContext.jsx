@@ -51,19 +51,24 @@ const accountFacts = (a) => ({
 
 // A community profile with no name yet gets the account's own details, so a
 // new user does not appear under their bare username. Never overwrites.
+// The profile photo is one photo everywhere (dashboard, Community, project chat):
+// the community profile holds the shared copy. A photo only one side has is
+// copied to the other; returns the community photo when the account has none.
 const seedCommunityProfile = async (u) => {
   try {
     const p = await communityApi.myProfile();
-    if (p.display_name) return;
     const pick = (v, n) => String(v || '').slice(0, n);
-    await communityApi.updateMyProfile({
+    const patch = p.display_name ? {} : {
       display_name: pick(u.name, 80),
       headline: p.headline || pick(u.job_title, 120),
       company: p.company || pick(u.company, 120),
       qualifications: p.qualifications || pick(u.qualifications, 160),
       location: p.location || pick(u.location, 120),
-    });
-  } catch { /* community optional at sign-in */ }
+    };
+    if (!p.avatar && u.avatar) patch.avatar = u.avatar;
+    if (Object.keys(patch).length) await communityApi.updateMyProfile(patch);
+    return !u.avatar && p.avatar ? p.avatar : null;
+  } catch { return null; /* community optional at sign-in */ }
 };
 const refreshSession = (u) => {
   for (const store of [localStorage, sessionStorage]) {
@@ -144,7 +149,16 @@ export const AuthProvider = ({ children }) => {
     const realName = extra.name || local?.name;
     if (!fullName && realName && realName !== u.username && realName !== email.split('@')[0]) authApi.updateProfile(splitName(realName)).catch(() => {});
     if (!saved && Object.keys(pickExtras(u)).length) authApi.putPref(PROFILE_PREF, pickExtras(u)).catch(() => {});
-    seedCommunityProfile(u);
+    seedCommunityProfile(u).then((photo) => {
+      if (!photo) return;
+      setUser((cur) => {
+        if (!cur || cur.id !== u.id || cur.avatar) return cur;
+        const next = { ...cur, avatar: photo };
+        try { writeUser(next); refreshSession(next); } catch { /* storage */ }
+        setProfile(next);
+        return next;
+      });
+    });
     return u;
   };
 
@@ -290,6 +304,8 @@ export const AuthProvider = ({ children }) => {
         if (r?.profile) next.account = { ...user.account, ...accountFacts({ ...user.account, ...r.profile }) };
       }
       if (EXTRAS.some((k) => data[k] !== undefined && data[k] !== user[k])) await authApi.putPref(PROFILE_PREF, pickExtras(next));
+      // the same photo on the community profile (shown in Community and project chat)
+      if (data.avatar !== undefined && (data.avatar || null) !== (user.avatar || null)) await communityApi.updateMyProfile({ avatar: data.avatar || '' });
     } catch (e) {
       return { success: false, error: e.message, fields: e.fields };
     }

@@ -4,10 +4,11 @@
 // follows their role: personal projects belong to their owner; in an
 // organisation, Editors and above edit, Owner/Admin delete (utils/orgRbac.js).
 import React, { useState } from 'react'
+import InviteCollaboratorDialog from './InviteCollaboratorDialog'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   FiArrowLeft, FiLayers, FiExternalLink, FiSave, FiArchive, FiRotateCcw, FiDownload, FiTrash2,
-  FiRepeat, FiCornerUpLeft, FiLock, FiUsers, FiMessageSquare,
+  FiRepeat, FiCornerUpLeft, FiLock, FiUsers, FiMessageSquare, FiUserPlus,
 } from 'react-icons/fi'
 import ProjectChat, { ChatBubble } from '../../components/chat/ProjectChat'
 import AccountLayout from '../../components/layout/AccountLayout'
@@ -84,6 +85,7 @@ export default function ProjectPage() {
   const mayDelete = project && (project.server_id ? !!project.can_delete : (owns || (!!project.workspace_id && can(role, 'project.delete'))))
   const mayMove = project && (project.server_id ? !!project.can_move : owns)
   const collab = useCollaborators(project)   // external collaborators (and, for them, the team)
+  const [inviting, setInviting] = useState(false)
   const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'overview'
   const setTab = (id) => setParams(id === 'overview' ? {} : { tab: id }, { replace: true })
 
@@ -135,8 +137,15 @@ export default function ProjectPage() {
               {project.location && <span>· {project.location}</span>}
             </div>
           </div>
-          <Link to={hub}><Btn className="border border-white/30 bg-white/10 text-white hover:bg-white/20"><FiLayers /> Open design hub</Btn></Link>
+          <div className="flex flex-wrap gap-2">
+            {collab.data?.can_manage && <Btn className="border border-white/30 bg-white/10 text-white hover:bg-white/20" onClick={() => setInviting(true)} data-open-invite-collaborator><FiUserPlus /> Invite external collaborator</Btn>}
+            <Link to={hub}><Btn className="border border-white/30 bg-white/10 text-white hover:bg-white/20"><FiLayers /> Open design hub</Btn></Link>
+          </div>
         </div>
+        {inviting && (
+          <InviteCollaboratorDialog projects={[project]} orgName={project.organisation_name}
+            onClose={() => setInviting(false)} onSent={() => collab.reload()} />
+        )}
         <div className="mt-5 flex flex-wrap gap-y-3 pb-4">
           <Spec label="Designs">{designs.length}</Spec>
           <Spec label="Pass / fail">{pass} / {fail}</Spec>
