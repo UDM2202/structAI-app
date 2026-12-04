@@ -33,6 +33,14 @@ export const registerSchema = yup.object({
   country: yup
     .string()
     .required('Choose your country'),
+  // a state is asked for when the country has a list of them (Nigeria)
+  state: yup
+    .string()
+    .when('country', {
+      is: (c) => c === 'NG',
+      then: (sch) => sch.required('Choose your state'),
+      otherwise: (sch) => sch.notRequired(),
+    }),
   password: yup
     .string()
     .min(8, 'Password must be at least 8 characters')

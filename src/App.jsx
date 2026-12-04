@@ -27,6 +27,7 @@ import ProjectDesignHub from './pages/project/ProjectDesignHub';
 import ProjectPage from './pages/project/ProjectPage';
 import ReportsPage from './pages/reports/ReportsPage';
 import ShortcutLayer from './components/ShortcutLayer';
+import VisitTracker from './components/VisitTracker';
 // pages/Projects.jsx (old card grid) kept on disk, unrouted.
 import ProjectsPage from './pages/project/ProjectsPage';
 // pages/SavedDesigns.jsx and pages/ExternalDesign.jsx (old) kept on disk, unrouted.
@@ -79,6 +80,7 @@ function App() {
               <DesignMetaProvider>
               <BrowserRouter>
                 <ShortcutLayer />
+                <VisitTracker />
                 <div className="min-h-screen w-full bg-white dark:bg-[#111827] transition-colors duration-300">
                   <Routes>
                     {/* Public routes */}

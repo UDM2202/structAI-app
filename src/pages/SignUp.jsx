@@ -22,6 +22,7 @@ import { registerSchema } from '../utils/validation'
 import { startTwoFactor } from '../utils/pendingTwoFactor'
 import Dropdown from '../components/Dropdown'
 import { COUNTRIES } from './community/location'
+import { regionsFor, regionOptions, regionLabel } from '../utils/regions'
 
 // The web frontend's register form: email, username, country, password.
 // Name, profession and the rest are added later on the Profile page.
@@ -34,6 +35,7 @@ const SignUp = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
   const [country, setCountry] = useState('')
+  const [region, setRegion] = useState('')
   const [googleWaiting, setGoogleWaiting] = useState(false)
   const googleCancelled = useRef(false)
   const cancelGoogle = () => { googleCancelled.current = true }
@@ -49,6 +51,7 @@ const SignUp = () => {
     resolver: yupResolver(registerSchema),
     defaultValues: {
       country: '',
+      state: '',
       termsAccepted: false,
     },
   })
@@ -57,6 +60,12 @@ const SignUp = () => {
     setCountry(value)
     setValue('country', value)
     trigger('country')
+    if (!regionsFor(value)?.includes(region)) { setRegion(''); setValue('state', '') }
+  }
+  const handleRegionChange = (value) => {
+    setRegion(value)
+    setValue('state', value)
+    trigger('state')
   }
 
   const onSubmit = async (data) => {
@@ -229,6 +238,13 @@ const SignUp = () => {
             <input type="hidden" {...register('country')} value={country} />
           </div>
           {errors.country && <p className="text-sm text-red-500 mt-1">{errors.country.message}</p>}
+          {regionsFor(country) && (
+            <div data-state>
+              <Dropdown value={region} onChange={handleRegionChange} options={regionOptions(country)} placeholder={regionLabel(country)} className="py-3! text-base!" />
+              <input type="hidden" {...register('state')} value={region} />
+              {errors.state && <p className="text-sm text-red-500 mt-1">{errors.state.message}</p>}
+            </div>
+          )}
 
           {/* Password Field */}
           <div className="relative">

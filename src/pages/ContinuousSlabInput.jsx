@@ -12,7 +12,7 @@ import { applySettings } from "../utils/appSettings";
 import { OCCUPANCY } from "../utils/loadLibrary";
 import { Crumbs } from "../components/results/DesignTopBar";
 import Dropdown from "../components/Dropdown";
-import { continuousSlabAPI } from "../services/api";
+import { continuousSlabAPI, ENGINE_UNREACHABLE } from "../services/api";
 
 // which form fields the Settings page pre-fills (utils/appSettings.js)
 const SETTINGS_MAP = { keys: "camel", concrete: "concreteGrade", steel: "steelGrade" };
@@ -135,7 +135,7 @@ export default function ContinuousSlabInput() {
       setBusy(false);
       setError(
         e.message === "Failed to fetch"
-          ? "Cannot reach the design engine. Make sure the backend is running at http://localhost:8000"
+          ? ENGINE_UNREACHABLE
           : e.message
       );
     }

@@ -34,7 +34,7 @@ const saveSession = (u, remember) => {
 // username). The rest of the profile the server has no field for is one
 // account-wide preference, so it follows the account to every browser.
 const PROFILE_PREF = 'acct:profile';
-const EXTRAS = ['profession', 'job_title', 'qualifications', 'company', 'phone', 'location', 'bio', 'avatar', 'tour_done_at'];
+const EXTRAS = ['profession', 'job_title', 'qualifications', 'company', 'phone', 'location', 'state', 'bio', 'avatar', 'tour_done_at'];
 const pickExtras = (o) => Object.fromEntries(EXTRAS.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
 const splitName = (name) => {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -140,6 +140,10 @@ export const AuthProvider = ({ children }) => {
       name: fullName || extra.name || local?.name || account.username || email.split('@')[0],
       account: accountFacts(account),
     };
+    // state chosen on the sign-up form (the server account keeps only the country)
+    const pendingKey = `pending_state:${email}`;
+    const pendingState = (() => { try { return localStorage.getItem(pendingKey) } catch { return null } })();
+    if (pendingState && !u.state) u.state = pendingState;
     writeUser(u);
     await pullPrefs();   // this account's settings, load sets, theme and form drafts
     saveSession(u, remember);
@@ -148,7 +152,8 @@ export const AuthProvider = ({ children }) => {
     // the server learns a name it does not have yet (sign-up form, or an older browser record)
     const realName = extra.name || local?.name;
     if (!fullName && realName && realName !== u.username && realName !== email.split('@')[0]) authApi.updateProfile(splitName(realName)).catch(() => {});
-    if (!saved && Object.keys(pickExtras(u)).length) authApi.putPref(PROFILE_PREF, pickExtras(u)).catch(() => {});
+    if ((!saved || (pendingState && !saved.state)) && Object.keys(pickExtras(u)).length) authApi.putPref(PROFILE_PREF, pickExtras(u)).catch(() => {});
+    if (pendingState) { try { localStorage.removeItem(pendingKey) } catch { /* storage */ } }
     seedCommunityProfile(u).then((photo) => {
       if (!photo) return;
       setUser((cur) => {
@@ -234,6 +239,7 @@ export const AuthProvider = ({ children }) => {
     const email = userData.email.trim().toLowerCase();
     try {
       await authApi.register({ email, username: userData.username.trim(), password: userData.password, country: userData.country });
+      if (userData.state) { try { localStorage.setItem(`pending_state:${email}`, userData.state) } catch { /* storage */ } }
     } catch (e) {
       return { success: false, error: e.message, fields: e.fields };
     }

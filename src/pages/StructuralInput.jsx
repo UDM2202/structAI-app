@@ -7,7 +7,7 @@ import {
   FiFilePlus, FiFolder, FiSave, FiMoreVertical, FiInfo, FiRefreshCw,
   FiArrowRight, FiCheck, FiLoader, FiAlertTriangle,
 } from "react-icons/fi";
-import { slabAPI } from "../services/api";
+import { slabAPI, ENGINE_UNREACHABLE } from "../services/api";
 import DesignProgressBar from "../components/ui/DesignProgressBar";
 import ResetButton from "../components/ui/ResetButton";
 import SpacingChoice from "../components/ui/SpacingChoice";
@@ -237,7 +237,7 @@ const StructuralInput = () => {
       setIsOptimising(false);
       setError(
         e.message === "Failed to fetch"
-          ? "Cannot reach the design engine. Make sure the backend is running at http://localhost:8000"
+          ? ENGINE_UNREACHABLE
           : e.message
       );
     }

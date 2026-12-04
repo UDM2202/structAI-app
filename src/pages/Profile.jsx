@@ -6,6 +6,8 @@ import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FiCamera, FiTrash2, FiCheck, FiAlertTriangle } from "react-icons/fi";
 import Dropdown from "../components/Dropdown";
+import { COUNTRIES } from "./community/location";
+import { regionsFor, regionOptions, regionLabel } from "../utils/regions";
 import { useAuth } from "../contexts/AuthContext";
 import { Avatar } from "../components/ui/UserMenu";
 import { getSettings, saveSettings } from "../utils/appSettings";
@@ -20,7 +22,7 @@ const INPUT = "w-full rounded-lg border border-[#e2e8f0] dark:border-[#334155] b
 const BTN = `flex items-center gap-2 rounded-lg border border-[#e2e8f0] dark:border-[#334155] px-4 py-2 text-sm ${MAIN} hover:bg-[#f1f5f9] dark:hover:bg-[#334155] transition-colors`;
 
 const FIELDS = ["name", "username", "profession", "job_title", "qualifications", "company", "phone", "location", "bio"];
-const pick = (u) => Object.fromEntries(FIELDS.map((k) => [k, u?.[k] || ""]));
+const pick = (u) => ({ ...Object.fromEntries(FIELDS.map((k) => [k, u?.[k] || ""])), country: u?.account?.country || u?.country || "", state: u?.state || "" });
 const MAX_UPLOAD = 8 * 1024 * 1024;
 
 // Square-crop and shrink to 256 px so the photo fits in browser storage.
@@ -142,6 +144,16 @@ export default function Profile() {
           {field("username", "Username", { autoComplete: "username" })}
           {field("phone", "Phone", { type: "tel", autoComplete: "tel" })}
           {field("location", "Location", { placeholder: "e.g. London, UK" })}
+          <div data-profile-country>
+            <label className={LABEL}>Country</label>
+            <Dropdown value={form.country} onChange={(v) => setForm((f) => ({ ...f, country: v, state: regionsFor(v)?.includes(f.state) ? f.state : "" }))} options={COUNTRIES} placeholder="Choose your country" />
+          </div>
+          {regionsFor(form.country) && (
+            <div data-profile-state>
+              <label className={LABEL}>{regionLabel(form.country)}</label>
+              <Dropdown value={form.state} onChange={set("state")} options={regionOptions(form.country)} placeholder={`Choose your ${regionLabel(form.country).toLowerCase()}`} />
+            </div>
+          )}
         </div>
       </section>
 

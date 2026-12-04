@@ -10,6 +10,7 @@ import { ELEMENTS } from '../../utils/savedDesigns'
 import { Avatar, RichText } from './communityUi'
 import { timeAgo, STATUS_CLS, REACTIONS, CARD } from './community'
 import { CLOSENESS, COUNTRIES, placeLabel, distanceLabel, currentPosition, coordLabel } from './location'
+import { regionsFor, regionOptions, regionLabel } from '../../utils/regions'
 
 const R = Object.fromEntries(REACTIONS.map((r) => [r.key, r]))
 
@@ -195,7 +196,7 @@ export function PersonRow({ person, onChange }) {
   )
 }
 
-// City + country, and optionally the browser's position (rounded to ~10 km).
+// City + country (+ state for Nigeria), and optionally the browser's position (rounded to ~10 km).
 export function LocationEditor({ value, onChange }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -228,8 +229,14 @@ export function LocationEditor({ value, onChange }) {
         </label>
         <div>
           <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#475569] dark:text-[#94a3b8]">Country</span>
-          <Dropdown value={value.country_code || ''} onChange={set('country_code')} options={COUNTRIES} placeholder="Choose a country" />
+          <Dropdown value={value.country_code || ''} onChange={(c) => onChange({ ...value, country_code: c, region: regionsFor(c)?.includes(value.region) ? value.region : '' })} options={COUNTRIES} placeholder="Choose a country" />
         </div>
+        {regionsFor(value.country_code) && (
+          <div data-location-state>
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#475569] dark:text-[#94a3b8]">{regionLabel(value.country_code)}</span>
+            <Dropdown value={value.region || ''} onChange={set('region')} options={regionOptions(value.country_code)} placeholder={`Choose a ${regionLabel(value.country_code).toLowerCase()}`} />
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button type="button" onClick={locate} disabled={busy}

@@ -1,7 +1,13 @@
 // src/services/api.js
 import { recordDesign } from '../utils/activity';
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+export const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+
+// Shown when the design server does not answer (on the live site it sleeps
+// when unused and takes up to a minute to wake).
+export const ENGINE_UNREACHABLE = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(API_BASE)
+  ? `Cannot reach the design engine. Make sure the backend is running at ${API_BASE}.`
+  : 'The design server did not answer. It may be waking up after a quiet period: wait a minute and press Design again. If it keeps failing, check your internet connection.';
 
 // Every design request goes through this, so each successful calculation is
 // counted once in the dashboard's activity heatmap and streak.

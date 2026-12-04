@@ -4,12 +4,13 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiSave, FiRepeat, FiLogOut, FiTrash2, FiX } from 'react-icons/fi'
 import Dropdown from '../../components/Dropdown'
+import CountryStateFields from './CountryStateFields'
 import * as store from '../../utils/orgStore'
 import { can, roleLabel } from '../../utils/orgRbac'
 import { INDUSTRIES } from './orgFormat'
 import { Panel, Btn, Field, TextInput, TextArea, Notice, Modal, ConfirmLabel } from './orgUi'
 
-const pick = (o) => ({ name: o.name || '', industry: o.industry || '', country: o.country || '', website: o.website || '', description: o.description || '' })
+const pick = (o) => ({ name: o.name || '', industry: o.industry || '', country: o.country || '', state: o.state || '', website: o.website || '', description: o.description || '' })
 
 export default function OrgSettings({ org, role, members, projects, user, onChange }) {
   const navigate = useNavigate()
@@ -40,7 +41,7 @@ export default function OrgSettings({ org, role, members, projects, user, onChan
             <Dropdown value={form.industry} onChange={set('industry')} disabled={!editable} placeholder="Select industry"
               options={INDUSTRIES.map((i) => ({ value: i, label: i }))} />
           </Field>
-          <Field label="Country"><TextInput value={form.country} onChange={set('country')} disabled={!editable} placeholder="e.g. United Kingdom" /></Field>
+          <CountryStateFields country={form.country} state={form.state} onChange={(v) => setForm((f) => ({ ...f, ...v }))} disabled={!editable} />
           <Field label="Website"><TextInput value={form.website} onChange={set('website')} disabled={!editable} mono placeholder="company.com" /></Field>
           <div className="md:col-span-2">
             <Field label="Description"><TextArea rows={3} value={form.description} onChange={set('description')} disabled={!editable} maxLength={400} /></Field>
