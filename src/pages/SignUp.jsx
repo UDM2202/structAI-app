@@ -49,6 +49,7 @@ const SignUp = () => {
     resolver: yupResolver(registerSchema),
     defaultValues: {
       country: '',
+      termsAccepted: false,
     },
   })
 
@@ -62,7 +63,7 @@ const SignUp = () => {
     setIsSubmitting(true)
     setServerError('')
 
-    const { confirmPassword: _confirm, ...userData } = data
+    const { confirmPassword: _confirm, termsAccepted: _terms, ...userData } = data
 
     const result = await registerUser(userData)
 
@@ -289,6 +290,20 @@ const SignUp = () => {
             <p className="text-sm text-red-500 mt-1">{errors.confirmPassword.message}</p>
           )}
 
+          {/* Terms of Service and Privacy Policy (public pages, open in a new tab) */}
+          <label className="flex items-start gap-2 text-sm" style={{ color: 'var(--text-secondary)' }} data-terms>
+            <input type="checkbox" {...register('termsAccepted')} className="mt-0.5 h-4 w-4 rounded" style={{ accentColor: '#0A2F44' }} />
+            <span>
+              I agree to the{' '}
+              <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium underline" style={{ color: 'var(--accent, #0A2F44)' }}>Terms of Service</a>
+              {' '}and the{' '}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium underline" style={{ color: 'var(--accent, #0A2F44)' }}>Privacy Policy</a>
+            </span>
+          </label>
+          {errors.termsAccepted && (
+            <p className="text-sm text-red-500 mt-1">{errors.termsAccepted.message}</p>
+          )}
+
           {/* Create Account Button */}
           <button
             type="submit"
@@ -345,6 +360,11 @@ const SignUp = () => {
               </button>
             )}
           </div>
+          <p className="mt-3 text-center text-xs" style={{ color: 'var(--text-secondary)' }}>
+            By continuing with Google you agree to the{' '}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">Terms of Service</a> and the{' '}
+            <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>.
+          </p>
         </div>
 
         {/* Sign in link */}

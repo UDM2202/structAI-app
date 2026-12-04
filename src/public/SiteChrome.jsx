@@ -96,6 +96,8 @@ export default function SiteChrome({ children, nav = "calculators" }) {
             <ul>
               <li><a href="/about">About</a></li>
               <li><a href="/methodology">Methodology</a></li>
+              <li><a href="/terms">Terms of Service</a></li>
+              <li><a href="/privacy">Privacy Policy</a></li>
               <li><a href={LOGIN_URL}>Sign in</a></li>
               <li><a href={SIGNUP_URL}>Create an account</a></li>
             </ul>

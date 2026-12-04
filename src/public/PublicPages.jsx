@@ -11,6 +11,7 @@ import { PRODUCT, DEFINITION, LOGIN_URL, SIGNUP_URL, DISCLAIMER } from "./site";
 import { MODULES, moduleBySlug, moduleLabel } from "./modules";
 import { ELEMENTS } from "../content/elements";
 import SiteChrome, { SectionHead, Crumbs } from "./SiteChrome";
+import { TERMS, PRIVACY, LEGAL_EFFECTIVE, LEGAL_UPDATED, LEGAL_OPERATOR, LEGAL_EMAIL } from "./legal";
 
 const elementByKey = Object.fromEntries(ELEMENTS.map((e) => [e.key, e]));
 const nn = (i) => String(i + 1).padStart(2, "0");
@@ -182,6 +183,57 @@ export function MethodologyPage() {
       <section className="ab-wrap ab-sec">
         <SectionHead n="04" eyebrow="Responsibility" title="Who is responsible for the design" />
         <div className="ab-prose"><p>{DISCLAIMER}</p></div>
+      </section>
+      <div className="ab-spacer" />
+    </SiteChrome>
+  );
+}
+
+/* ------------------------------------------------------ terms, privacy */
+// Text from src/public/legal.js (the operator's own wording, kept as written).
+function LegalBlock({ s }) {
+  return (
+    <>
+      {(s.content || []).map((t) => <p key={t}>{t}</p>)}
+      {s.bullets && <ul className="ab-legal__ul">{s.bullets.map((t) => <li key={t}>{t}</li>)}</ul>}
+      {(s.subsections || []).map((sub) => (
+        <div key={sub.title} className="ab-legal__sub">
+          <h3>{sub.title}</h3>
+          <LegalBlock s={sub} />
+        </div>
+      ))}
+      {s.contact && (
+        <address className="ab-legal__contact">
+          <strong>{PRODUCT} (SDH)</strong><br />
+          Operator: {LEGAL_OPERATOR}<br />
+          Email: <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>
+        </address>
+      )}
+      {(s.after || []).map((t) => <p key={t}>{t}</p>)}
+    </>
+  );
+}
+
+export function LegalPage({ kind }) {
+  const doc = kind === "terms" ? TERMS : PRIVACY;
+  const title = kind === "terms" ? "Terms of Service" : "Privacy Policy";
+  return (
+    <SiteChrome>
+      <div className="ab-wrap"><Crumbs items={[[title, null]]} /></div>
+      <Hero eyebrow="Legal" title={title} lead={`Effective ${LEGAL_EFFECTIVE} · Last updated ${LEGAL_UPDATED}`} />
+      <section className="ab-wrap ab-sec">
+        <div className="ab-prose ab-legal">
+          {doc.intro.map((t) => <p key={t}>{t}</p>)}
+          {doc.sections.map((s) => (
+            <section key={s.title}>
+              <h2>{s.title}</h2>
+              <LegalBlock s={s} />
+            </section>
+          ))}
+          <p className="ab-note">
+            {kind === "terms" ? <>See also the <a href="/privacy">Privacy Policy</a>.</> : <>See also the <a href="/terms">Terms of Service</a>.</>}
+          </p>
+        </div>
       </section>
       <div className="ab-spacer" />
     </SiteChrome>
