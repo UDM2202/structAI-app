@@ -7,7 +7,7 @@ const LINK = 'text-[#0A2F44] underline dark:text-[#66a4c2]'
 
 function inline(text, key = 'i') {
   const out = []
-  const re = /(<su[bp]>[^<\n]{1,40}<\/su[bp]>|`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g
+  const re = /(<br\s*\/?>|<su[bp]>[^<\n]{1,40}<\/su[bp]>|`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g
   let last = 0
   let m
   let n = 0
@@ -16,7 +16,9 @@ function inline(text, key = 'i') {
     const t = m[0]
     const k = `${key}-${n++}`
     // models write V<sub>Ed</sub>: rendered as React nodes, never as HTML
-    if (t.startsWith('<sub>')) out.push(<sub key={k}>{t.slice(5, -6)}</sub>)
+    // models put <br> inside table cells for line breaks
+    if (/^<br/i.test(t)) out.push(<br key={k} />)
+    else if (t.startsWith('<sub>')) out.push(<sub key={k}>{t.slice(5, -6)}</sub>)
     else if (t.startsWith('<sup>')) out.push(<sup key={k}>{t.slice(5, -6)}</sup>)
     else if (t.startsWith('`')) out.push(<code key={k} className="rounded bg-[#f1f5f9] px-1 font-mono text-[0.85em] dark:bg-[#0f172a]">{t.slice(1, -1)}</code>)
     else if (t.startsWith('**')) out.push(<strong key={k}>{t.slice(2, -2)}</strong>)
