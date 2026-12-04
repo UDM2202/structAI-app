@@ -16,6 +16,7 @@ import {
   FiShield,
   FiSave,
   FiUpload,
+  FiDownloadCloud,
   FiUsers,
   FiCpu,
 } from 'react-icons/fi'
@@ -71,6 +72,7 @@ const AccountLayout = ({ title, subtitle, children }) => {
     { name: 'Reports', icon: FiFileText, path: '/reports' },
     { name: 'Community', icon: FiUsers, path: '/community', match: /^\/community(\/|$)/ },
     { name: 'External Design', icon: FiUpload, path: '/external-design' },
+    { name: 'SDH Extensions', icon: FiDownloadCloud, path: '/agent', match: /^\/(agent|sdh-agent)$/ },
     { name: 'Help', icon: FiHelpCircle, path: '/help' },
     { name: 'Saved Designs', icon: FiSave, path: '/saved-designs' },
   ].map((t) => ({ ...t, active: t.match ? t.match.test(location.pathname) : location.pathname === t.path }))

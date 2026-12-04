@@ -8,7 +8,7 @@
 // download: anyone who sees it; sync, rename, stop, delete: its creator).
 // File-based: nothing is installed inside the external application.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { FiDownload, FiUpload, FiPlay, FiSquare, FiTrash2, FiPlus, FiMonitor, FiFolder, FiEdit3, FiRefreshCw, FiCheckCircle, FiEdit2 } from 'react-icons/fi'
 import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
@@ -286,7 +286,7 @@ function SyncStatus() {
         </div>
         {DOWNLOAD_URL
           ? <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto"><Btn variant="primary" className="w-full justify-center sm:w-auto"><FiDownload /> Download SDH Sync</Btn></a>
-          : <p className="text-xs text-[#94a3b8]">The SDH Sync download will appear here when it is published.</p>}
+          : <Link to="/agent" className="w-full sm:w-auto"><Btn className="w-full justify-center sm:w-auto"><FiDownload /> Get SDH Sync</Btn></Link>}
       </div>
       <ol className="grid grid-cols-1 divide-y divide-[#e2e8f0] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 dark:divide-[#334155]">
         {STEPS.map((s, i) => { const Icon = s.icon; return (

@@ -5,7 +5,7 @@
 // project details page.
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { FiArrowRight, FiExternalLink, FiSettings, FiLock, FiHome, FiMessageSquare, FiLayers, FiBarChart2, FiColumns, FiSquare, FiTriangle } from 'react-icons/fi'
+import { FiArrowRight, FiExternalLink, FiSettings, FiLock, FiHome, FiMessageSquare, FiUserPlus, FiLayers, FiBarChart2, FiColumns, FiSquare, FiTriangle } from 'react-icons/fi'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { QUICK_ELEMENTS, startProjectDesign } from '../../utils/designMode'
 import { listForProject, openDesign, ELEMENTS } from '../../utils/savedDesigns'
@@ -20,6 +20,8 @@ import { ChatBubble } from '../../components/chat/ProjectChat'
 import { useCollaborators, chatPeople } from './collaborators'
 import { useAuth } from '../../contexts/AuthContext'
 import { getMembers, roleIn } from '../../utils/orgStore'
+import ToolTabs from '../../components/design/ToolTabs'
+import InviteCollaboratorDialog from './InviteCollaboratorDialog'
 
 const ICONS = { slab: FiLayers, 'continuous-slab': FiLayers, beam: FiBarChart2, 'continuous-beam': FiBarChart2, column: FiColumns, pad: FiSquare, combined: FiSquare, staircase: FiTriangle }
 
@@ -51,6 +53,7 @@ export default function ProjectDesignHub() {
   const designs = useMemo(() => listForProject(projectId), [projectId, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const collab = useCollaborators(project)   // chat @mentions: the team + external collaborators
+  const [inviting, setInviting] = useState(false)
 
   if (!project && !checked) return <Empty>Loading the project…</Empty>
 
@@ -82,8 +85,13 @@ export default function ProjectDesignHub() {
         <div className="flex flex-wrap gap-2">
           <Link to="/dashboard"><Btn><FiHome /> Dashboard</Btn></Link>
           <Link to={`${detailsPath}?tab=discussion`} state={{ from: 'hub' }}><Btn><FiMessageSquare /> Discussion</Btn></Link>
+          {collab.data?.can_manage && <Btn onClick={() => setInviting(true)} data-open-invite-collaborator><FiUserPlus /> Invite external collaborator</Btn>}
           <Link to={detailsPath} state={{ from: 'hub' }}><Btn><FiSettings /> Project details, team &amp; settings</Btn></Link>
         </div>
+        {inviting && (
+          <InviteCollaboratorDialog projects={[project]} orgName={project.organisation_name}
+            onClose={() => setInviting(false)} onSent={() => collab.reload()} />
+        )}
       </div>
 
       {!mayDesign && (
@@ -98,8 +106,12 @@ export default function ProjectDesignHub() {
 
       {mayDesign && (
         <section>
-        <SectionHeading index="01" title="Design an element for this project"
+        <SectionHeading index="01" title="Design tools for this project"
           actions={<span className="font-mono text-[11px] uppercase tracking-wider text-[#94a3b8]">Saves go to this project</span>} />
+        <ToolTabs internalCount={QUICK_ELEMENTS.length} projectId={project?.server_id ? Number(project.server_id) : null}
+          listPath={project ? `/workspace/${project.workspace_id || 'personal'}/projects/${project.id}/external-design` : '/external-design'}
+          canExternal={!!project?.server_id}
+          externalNote="This project is kept in this browser only. External designs need a project saved to your account: sign in and reload, and the project is uploaded.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {QUICK_ELEMENTS.map((el) => {
             const Icon = ICONS[el.key] || FiLayers
@@ -119,6 +131,7 @@ export default function ProjectDesignHub() {
             )
           })}
         </div>
+        </ToolTabs>
         </section>
       )}
 

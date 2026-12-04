@@ -246,7 +246,7 @@ export default function ProjectChat({ project, user, members = [], designs = [],
                     <div className="py-1 text-center text-[11px] text-[#64748b]" data-message="system"><b>{m.author.name}</b> {m.body} · {time(m.created_at)}</div>
                   ) : (
                     <div className={`flex gap-2 ${mine ? 'flex-row-reverse' : ''} ${grouped ? '' : 'pt-2'}`} data-message={mine ? 'mine' : 'theirs'}>
-                      <div className="w-8 flex-shrink-0">{!grouped && <Avatar user={{ name: m.author.name, email: m.author.email }} size="md" />}</div>
+                      <div className="w-8 flex-shrink-0">{!grouped && <Avatar user={{ name: m.author.name, email: m.author.email, avatar: mine ? (user.avatar || m.author.avatar) : m.author.avatar }} size="md" />}</div>
                       <div className={`max-w-[75%] ${mine ? 'items-end text-right' : ''} flex flex-col`}>
                         {!grouped && (
                           <div className={`mb-0.5 flex items-baseline gap-2 text-[11px] ${mine ? 'flex-row-reverse' : ''}`}>

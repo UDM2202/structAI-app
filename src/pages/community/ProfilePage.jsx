@@ -174,7 +174,7 @@ const FIELDS = [
 ]
 
 function EditProfile({ profile, onClose, onSaved }) {
-  const { user } = useAuth()
+  const { user, updateProfile } = useAuth()
   const [form, setForm] = useState(() => Object.fromEntries([...FIELDS.map(([k]) => [k, profile[k] || '']), ['about', profile.about || ''], ['avatar', profile.avatar || '']]))
   // where you work: the feed and "people near you" use it
   const [place, setPlace] = useState({ city: profile.city || '', country_code: profile.country_code || '', latitude: profile.latitude ?? null, longitude: profile.longitude ?? null })
@@ -212,7 +212,12 @@ function EditProfile({ profile, onClose, onSaved }) {
   const save = async () => {
     setBusy(true); setError('')
     const where = { ...place, city: place.city.trim(), location: placeLabel(place.city.trim(), place.country_code) }
-    try { onSaved(await communityApi.updateMyProfile({ ...form, ...where })) } catch (e) { setError(e.message); setBusy(false) }
+    try {
+      const saved = await communityApi.updateMyProfile({ ...form, ...where })
+      // one photo everywhere: the account (dashboard, menus) gets the new one too
+      if ((form.avatar || null) !== (user?.avatar || null)) await updateProfile({ avatar: form.avatar || null })
+      onSaved(saved)
+    } catch (e) { setError(e.message); setBusy(false) }
   }
 
   return (

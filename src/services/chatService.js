@@ -149,9 +149,10 @@ const channelFrom = (c) => ({
   ...c, id: `sc-${c.id}`, project_id: `sp-${c.project_id}`,
   design_ref: c.design_ref ? { element: c.design_ref.element, id: c.design_ref.id, name: c.design_ref.name } : null,
 });
+const photos = new Map();   // server user id -> profile photo (community profile), from message lists
 const messageFrom = (m) => ({
   id: `sm-${m.id}`, channel_id: `sc-${m.channel_id}`,
-  author: { id: toApp(m.author?.id), name: m.author?.name || 'Former member', email: '' },
+  author: { id: toApp(m.author?.id), name: m.author?.name || 'Former member', email: '', avatar: photos.get(String(m.author?.id)) || null },
   body: m.body, mentions: (m.mentions || []).map(toApp), created_at: m.created_at, edited_at: null, system: !!m.system,
 });
 const sortChannels = (list) => list.sort((a, b) => (a.kind === 'general' ? -1 : b.kind === 'general' ? 1
@@ -178,7 +179,8 @@ export async function openDesignThread(projectId, design) {
 /** Messages of a channel, oldest first. */
 export async function listMessages(channelId) {
   if (!isServerChannel(channelId)) return local_listMessages(channelId);
-  const { messages } = await request(`/api/projects/app/chat/channels/${cid(channelId)}/messages/`);
+  const { messages, people } = await request(`/api/projects/app/chat/channels/${cid(channelId)}/messages/`);
+  for (const [id, photo] of Object.entries(people || {})) photos.set(String(id), photo);
   if (messages.length) newest.set(channelId, messages[messages.length - 1].id);
   return messages.map(messageFrom);
 }
