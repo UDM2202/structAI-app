@@ -45,6 +45,9 @@ export const registerSchema = yup.object({
     .string()
     .oneOf([yup.ref('password'), null], 'Passwords must match')
     .required('Please confirm your password'),
+  termsAccepted: yup
+    .boolean()
+    .oneOf([true], 'Please accept the Terms of Service and Privacy Policy')
 });
 
 export const forgotPasswordSchema = yup.object({

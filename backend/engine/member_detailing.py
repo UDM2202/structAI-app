@@ -406,7 +406,9 @@ def slab_panel_detailing(*, slab_type: str, lx_mm: float, ly_mm: Optional[float]
         for k, which in ((0, "start"), (1, "end")):
             cont = (x_cont_ends == 2) or (x_cont_ends == 1 and k == 0)
             if cont or not cantilever:
-                top_edge("x", Lx, LyP, tb if cont else {"phi": 10, "s": min(tb["s"] * 2, 2 * h, 250)}, which, cont)
+                # simple edges: the designed top steel (bar and spacing as in the
+                # results, e.g. the designer's spacing); nominal Y10 only when none
+                top_edge("x", Lx, LyP, tb if (cont or top_x) else {"phi": 10, "s": min(tb["s"] * 2, 2 * h, 250)}, which, cont)
         if not ly_mm:
             warnings.append("One-way slab: schedule for a 1 m wide strip (no panel width entered).")
         # anchorage at simple edges
@@ -443,7 +445,7 @@ def slab_panel_detailing(*, slab_type: str, lx_mm: float, ly_mm: Optional[float]
     det["report_rows"] = _report(det, [
         "Panel dimensions between support centrelines; bars stop at the end cover at discontinuous edges and max(10φ, 100) beyond the face at continuous edges.",
         "Top bars over continuous edges: 0.30 x short span each side of the support centreline (simplified rule).",
-        "Top bars at discontinuous edges: ≥ 25 % of the span steel, 0.20 x short span beyond the face, bent down (EC2 9.3.1.2(2)).",
+        "Top bars at discontinuous edges: the designed top steel (one-way), or ≥ 25 % of the span steel (two-way), 0.20 x short span beyond the face, bent down (EC2 9.3.1.2(2)).",
         "Where a direction has one continuous edge, it is drawn at the start (x = 0 / y = 0).",
         "Number of bars = panel dimension / spacing, rounded up, + 1 (e.g. 5000 / 250 = 20 spaces -> 21 bars).",
         "Identical top bars at the two edges of one direction share a mark; x and y bars are marked separately.",

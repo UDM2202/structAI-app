@@ -72,6 +72,14 @@
 .ab-lead { font-size: 1.12rem; color: var(--ab-ink-2); max-width: 36rem; margin: 1.25rem 0 0; }
 .ab-prose { max-width: 38rem; color: var(--ab-ink-2); }
 .ab-prose p { margin: 0 0 1rem; }
+/* terms, privacy */
+.ab-legal { max-width: 46rem; }
+.ab-legal h2 { font-family: var(--ab-serif); font-weight: 500; font-size: 1.35rem; color: var(--ab-ink); margin: 2.25rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--ab-rule); }
+.ab-legal h3 { font-weight: 600; font-size: 1rem; color: var(--ab-ink); margin: 1.25rem 0 .5rem; }
+.ab-legal__ul { margin: 0 0 1rem; padding-left: 1.25rem; list-style: square; }
+.ab-legal__ul li { margin: .3rem 0; }
+.ab-legal__contact { font-style: normal; border: 1px solid var(--ab-rule); padding: 1rem 1.25rem; margin: 0 0 1rem; line-height: 1.7; }
+.ab-legal a { color: var(--ab-accent); }
 
 /* header */
 .ab-top { border-bottom: 1px solid var(--ab-rule); }
