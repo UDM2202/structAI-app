@@ -9,7 +9,7 @@ import {
 import DesignProgressBar from "../components/ui/DesignProgressBar";
 import ResetButton from "../components/ui/ResetButton";
 import { applySettings } from "../utils/appSettings";
-import { beamAPI } from "../services/api";
+import { beamAPI, ENGINE_UNREACHABLE } from "../services/api";
 
 const RESULTS_SIMPLE = "/beam-results";
 const RESULTS_CONTINUOUS = "/continuous-beam-results";
@@ -331,7 +331,7 @@ const BeamInput = () => {
     } catch (e) {
       setError(
         e.message === "Failed to fetch"
-          ? "Cannot reach the design engine. Make sure the backend is running at http://localhost:8000"
+          ? ENGINE_UNREACHABLE
           : e.message || "Design request failed."
       );
     } finally { setBusy(false); }

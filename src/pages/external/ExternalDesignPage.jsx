@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FiDownload, FiUpload, FiPlay, FiSquare, FiTrash2, FiPlus, FiMonitor, FiFolder, FiEdit3, FiRefreshCw, FiCheckCircle, FiEdit2 } from 'react-icons/fi'
+import { SDH_SYNC_DOWNLOAD_URL } from '../../config/sdhSync'
 import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
@@ -18,7 +19,7 @@ import { ALL_WS } from '../../utils/projects'
 import { Panel, Btn, Notice, Modal, Field, TextInput, Th, Empty } from '../org/orgUi'
 import { fmtTs } from '../org/orgFormat'
 
-const DOWNLOAD_URL = import.meta.env.VITE_SDH_SYNC_DOWNLOAD_URL || ''
+const DOWNLOAD_URL = SDH_SYNC_DOWNLOAD_URL
 const POLL_MS = 15000
 const serverProject = (appId) => (typeof appId === 'string' && appId.startsWith('sp-') ? Number(appId.slice(3)) : null)
 
@@ -285,7 +286,7 @@ function SyncStatus() {
           </div>
         </div>
         {DOWNLOAD_URL
-          ? <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto"><Btn variant="primary" className="w-full justify-center sm:w-auto"><FiDownload /> Download SDH Sync</Btn></a>
+          ? <a href={DOWNLOAD_URL} download rel="noopener noreferrer" className="w-full sm:w-auto"><Btn variant="primary" className="w-full justify-center sm:w-auto"><FiDownload /> Download SDH Sync</Btn></a>
           : <Link to="/agent" className="w-full sm:w-auto"><Btn className="w-full justify-center sm:w-auto"><FiDownload /> Get SDH Sync</Btn></Link>}
       </div>
       <ol className="grid grid-cols-1 divide-y divide-[#e2e8f0] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 dark:divide-[#334155]">

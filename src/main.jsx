@@ -33,6 +33,8 @@ if (publicRoute(path) || document.documentElement.dataset.page === '404') {
     // the prerendered HTML is already in #root (built site); in dev it is empty
     if (root.firstElementChild) hydrateRoot(root, tree)
     else createRoot(root).render(tree)
+    // visitor tracking (utils/visitTracker.js); loaded after the page shows
+    import('./utils/visitTracker.js').then((t) => { t.startVisitTracking(); t.trackEvent('page_enter', path) }).catch(() => {})
   })
 } else {
   installPrefSync()

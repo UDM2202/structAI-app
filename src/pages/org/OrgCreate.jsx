@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { FiPlus, FiX, FiArrowRight } from 'react-icons/fi'
 import AccountLayout from '../../components/layout/AccountLayout'
 import Dropdown from '../../components/Dropdown'
+import CountryStateFields from './CountryStateFields'
 import { useAuth } from '../../contexts/AuthContext'
 import { useWorkspace } from '../../contexts/WorkspaceContext'
 import * as store from '../../utils/orgStore'
@@ -19,7 +20,7 @@ export default function OrgCreate() {
   const { user } = useAuth()
   const { refreshWorkspaces } = useWorkspace()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', industry: INDUSTRIES[0], country: '', website: '', description: '' })
+  const [form, setForm] = useState({ name: '', industry: INDUSTRIES[0], country: '', state: '', website: '', description: '' })
   const [invites, setInvites] = useState([])
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
@@ -83,7 +84,7 @@ export default function OrgCreate() {
               <Field label="Industry">
                 <Dropdown value={form.industry} onChange={set('industry')} options={INDUSTRIES.map((i) => ({ value: i, label: i }))} />
               </Field>
-              <Field label="Country"><TextInput value={form.country} onChange={set('country')} placeholder="e.g. United Kingdom" /></Field>
+              <CountryStateFields country={form.country} state={form.state} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
               <div className="md:col-span-2">
                 <Field label="Website (optional)"><TextInput value={form.website} onChange={set('website')} mono placeholder="company.com" /></Field>
               </div>

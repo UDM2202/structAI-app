@@ -12,7 +12,7 @@ import { Panel, Empty, Notice } from '../org/orgUi'
 import { TagChip, Avatar } from './communityUi'
 import { timeAgo, useCommunityMe, CARD } from './community'
 import { PostCard, Composer, PersonRow, LocationEditor } from './feedUi'
-import { countryName, placeLabel } from './location'
+import { countryName, placeLabel, regionFromLocation } from './location'
 
 const KINDS = [
   { value: '', label: 'All posts' },
@@ -129,13 +129,13 @@ function ProfileCard({ profile, network, me, onActivity }) {
 }
 
 function SetLocation({ profile, onSaved }) {
-  const [value, setValue] = useState({ city: profile.city || '', country_code: profile.country_code || '', latitude: profile.latitude, longitude: profile.longitude })
+  const [value, setValue] = useState({ city: profile.city || '', country_code: profile.country_code || '', region: regionFromLocation(profile.location, profile.country_code), latitude: profile.latitude, longitude: profile.longitude })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const save = async () => {
     if (!value.city.trim() && !value.country_code) { setErr('Enter your city or choose your country.'); return }
     setBusy(true); setErr('')
-    try { onSaved(await communityApi.updateMyProfile({ ...value, location: placeLabel(value.city.trim(), value.country_code) })) } catch (e) { setErr(e.message) }
+    try { const { region, ...rest } = value; onSaved(await communityApi.updateMyProfile({ ...rest, location: placeLabel(value.city.trim(), value.country_code, region) })) } catch (e) { setErr(e.message) }
     setBusy(false)
   }
   return (

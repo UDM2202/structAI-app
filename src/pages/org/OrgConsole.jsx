@@ -116,7 +116,7 @@ export default function OrgConsole({ initialTab }) {
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-white/70">
                 <span>{orgCode(org.id)}</span>
                 {org.industry && <span>· {org.industry}</span>}
-                {org.country && <span>· {org.country}</span>}
+                {org.country && <span>· {[org.state, org.country].filter(Boolean).join(', ')}</span>}
                 {org.website && (
                   <a href={/^https?:\/\//.test(org.website) ? org.website : `https://${org.website}`} target="_blank" rel="noreferrer"
                     className="inline-flex items-center gap-1 underline decoration-white/30 hover:text-white">
@@ -249,6 +249,7 @@ function Overview({ org, role, members, projects, setTab }) {
               ['Reference', <span className="font-mono">{orgCode(org.id)}</span>],
               ['Industry', org.industry || '-'],
               ['Country', org.country || '-'],
+              ...(org.state ? [['State', org.state]] : []),
               ['Website', org.website || '-'],
               ['Last change', <span className="font-mono">{fmtTs(org.updated_at || org.created_at)}</span>],
             ].map(([k, v]) => (

@@ -1,15 +1,16 @@
 // SDH Extensions (/agent, same path as the web frontend sdh-dev-web): desktop
 // companions of Sphere Design Hub. Today: SDH Sync, which brings external
 // designs (AutoCAD, Revit, ...) to the user's computer and sends saved changes
-// back. The installer link comes from VITE_SDH_SYNC_DOWNLOAD_URL; until it is
+// back. The installer link is in src/config/sdhSync.js (env override); if blank,
 // set the button says the download is not published yet (as the web frontend).
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiDownload, FiMonitor, FiLogIn, FiFolder, FiRefreshCw, FiExternalLink, FiCheck } from 'react-icons/fi'
+import { SDH_SYNC_DOWNLOAD_URL } from '../../config/sdhSync'
 import AccountLayout from '../../components/layout/AccountLayout'
 import { Panel, Btn, Notice } from '../org/orgUi'
 
-const DOWNLOAD_URL = import.meta.env.VITE_SDH_SYNC_DOWNLOAD_URL || ''
+const DOWNLOAD_URL = SDH_SYNC_DOWNLOAD_URL
 
 const REQUIREMENTS = [
   'Windows 10 64-bit or later',

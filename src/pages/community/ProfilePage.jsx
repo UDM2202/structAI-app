@@ -11,7 +11,7 @@ import { Panel, Btn, Field, TextInput, TextArea, Notice, Modal, Empty } from '..
 import { Avatar, KindBadge, RichText } from './communityUi'
 import { STATUS_CLS, timeAgo } from './community'
 import { ConnectButton, LocationEditor } from './feedUi'
-import { placeLabel } from './location'
+import { placeLabel, regionFromLocation } from './location'
 
 const TABS = [
   { key: 'posts', label: 'Posts' },
@@ -177,7 +177,7 @@ function EditProfile({ profile, onClose, onSaved }) {
   const { user, updateProfile } = useAuth()
   const [form, setForm] = useState(() => Object.fromEntries([...FIELDS.map(([k]) => [k, profile[k] || '']), ['about', profile.about || ''], ['avatar', profile.avatar || '']]))
   // where you work: the feed and "people near you" use it
-  const [place, setPlace] = useState({ city: profile.city || '', country_code: profile.country_code || '', latitude: profile.latitude ?? null, longitude: profile.longitude ?? null })
+  const [place, setPlace] = useState({ city: profile.city || '', country_code: profile.country_code || '', region: regionFromLocation(profile.location, profile.country_code), latitude: profile.latitude ?? null, longitude: profile.longitude ?? null })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const fileRef = useRef(null)
@@ -211,7 +211,8 @@ function EditProfile({ profile, onClose, onSaved }) {
 
   const save = async () => {
     setBusy(true); setError('')
-    const where = { ...place, city: place.city.trim(), location: placeLabel(place.city.trim(), place.country_code) }
+    const { region, ...placeRest } = place
+    const where = { ...placeRest, city: place.city.trim(), location: placeLabel(place.city.trim(), place.country_code, region) }
     try {
       const saved = await communityApi.updateMyProfile({ ...form, ...where })
       // one photo everywhere: the account (dashboard, menus) gets the new one too

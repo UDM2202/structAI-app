@@ -110,7 +110,7 @@ export const roleIn = (orgId, user) => membership(orgId, user)?.role || null;
 
 // ------------------------------------------------------------ server sync
 const OFFERS = 'org_server_offers';   // { invites: [...], transfers: [...] } for the signed-in user
-const EXTRA = 'org_extra';            // { [server id]: { industry, website, country } }: fields the server does not keep
+const EXTRA = 'org_extra';            // { [server id]: { industry, website, country, state } }: fields the server does not keep
 const FAILED = 'org_server_failed_invites';   // { [org id]: [{ id, email, status, role }] }
 const online = () => !!getTokens()?.access;
 const sid = (orgId) => orgs().find((o) => o.id === orgId)?.server_id ?? null;
@@ -149,7 +149,7 @@ async function uploadLocalOrgs(user, serverList) {
       try { await orgApi.invite(serverId, norm(m.email), m.role === 'owner' ? 'admin' : m.role); } catch { /* already a member, or invalid: skip */ }
     }
     const extra = read(EXTRA, {});
-    extra[serverId] = { industry: o.industry || '', website: o.website || '', country: o.country || '' };
+    extra[serverId] = { industry: o.industry || '', website: o.website || '', country: o.country || '', state: o.state || '' };
     write(EXTRA, extra);
     renameOrg(o.id, localId(serverId));
     await uploadLocalAudit(localId(serverId), serverId);
@@ -351,7 +351,7 @@ export async function createOrg(user, data) {
   if (orgs().some((o) => norm(o.name) === norm(name) && roleIn(o.id, user))) {
     return fail('You already belong to an organisation with that name.');
   }
-  const extraFields = { industry: data.industry || '', website: String(data.website || '').trim(), country: String(data.country || '').trim() };
+  const extraFields = { industry: data.industry || '', website: String(data.website || '').trim(), country: String(data.country || '').trim(), state: String(data.state || '').trim() };
   if (online()) {
     if (norm(name) === 'personal') return fail('"Personal" is reserved for your personal space. Choose another name.');
     if (!String(data.description || '').trim()) return fail('Add a description: the organisation needs a name and a description.');
@@ -389,16 +389,16 @@ export async function updateOrg(user, orgId, patch) {
   if (!can(roleIn(orgId, user), 'org.edit')) return fail('Only the Owner can edit organisation details.');
   const name = patch.name !== undefined ? String(patch.name).trim() : undefined;
   if (name !== undefined && !name) return fail('The name cannot be empty.');
-  const allowed = ['name', 'industry', 'description', 'website', 'country'];
+  const allowed = ['name', 'industry', 'description', 'website', 'country', 'state'];
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)).map(([k, v]) => [k, String(v ?? '').trim()]));
   const before = orgs().find((o) => o.id === orgId);
   const changedKeys = Object.keys(clean).filter((k) => (before?.[k] || '') !== clean[k]);
   if (!changedKeys.length) return { success: true };
   const serverId = sid(orgId);
   if (serverId) {
-    // name and description live on the server; industry, website and country only in this browser
+    // name and description live on the server; industry, website, country and state only in this browser
     const extra = read(EXTRA, {});
-    extra[serverId] = { ...(extra[serverId] || {}), ...Object.fromEntries(['industry', 'website', 'country'].filter((k) => k in clean).map((k) => [k, clean[k]])) };
+    extra[serverId] = { ...(extra[serverId] || {}), ...Object.fromEntries(['industry', 'website', 'country', 'state'].filter((k) => k in clean).map((k) => [k, clean[k]])) };
     write(EXTRA, extra);
     const body = {};
     if ('name' in clean && clean.name !== before?.name) body.name = clean.name;
