@@ -13,6 +13,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { coDesignerApi } from '../../services/accountsApi'
 import { listAllDesigns, saveDesign, ELEMENTS } from '../../utils/savedDesigns'
 import { listOrgsForUser } from '../../utils/orgStore'
+import { getProject, syncProjects } from '../../utils/projectStore'
 import { Btn, Notice, Modal, TextInput, Empty } from '../org/orgUi'
 import Markdown from './Markdown'
 import CoDesignerBot from '../../components/codesigner/CoDesignerBot'
@@ -133,7 +134,7 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
             <div className={`mx-auto w-full space-y-6 ${compact ? '' : WIDE}`}>
               {!activeId && !pending && <Intro compact={compact} onPick={(text, mode) => send({ text, mode, target: { target_layer: 'user' } })} />}
               {activeId && !convo && !error && <Empty>Loading…</Empty>}
-              {messages.map((m, i) => <Message key={m.id} m={m} live={!pending && i === messages.length - 1} compact={compact} />)}
+              {messages.map((m, i) => <Message key={m.id} m={m} live={!pending && i === messages.length - 1} compact={compact} target={messages[i - 1]?.role === 'user' ? messages[i - 1].metadata?.task_target : null} />)}
               {pending && (
                 <>
                   <UserBubble text={pending.text} />
@@ -250,7 +251,7 @@ function Thinking({ pending }) {
   )
 }
 
-function Message({ m, live, compact }) {
+function Message({ m, live, compact, target }) {
   if (m.role === 'user') {
     const [first, ...rest] = m.content.split('\n\n---\n')
     return <UserBubble text={first} attached={rest.length > 0} />
@@ -261,32 +262,52 @@ function Message({ m, live, compact }) {
       {md.error && <p className="mb-1 flex items-center gap-1 text-xs font-semibold"><FiAlertTriangle /> The Co-designer could not finish</p>}
       <Markdown text={m.content || '(no text)'} />
       {(md.designs || []).length > 0 && (
-        <div className="mt-3 space-y-2">{md.designs.map((d, i) => <DesignCard key={i} d={d} sourceKey={`${m.id}:${i}`} compact={compact} />)}</div>
+        <div className="mt-3 space-y-2">{md.designs.map((d, i) => <DesignCard key={i} d={d} sourceKey={`${m.id}:${i}`} compact={compact} target={target} />)}</div>
       )}
     </AssistantRow>
   )
 }
 
 // sourceKey (reply id : position) identifies the design, so a design that is
-// already in the user's saved designs shows "Saved" after a reload too.
-const isSaved = (sourceKey) => listAllDesigns().some((x) => x.source?.codesigner === sourceKey)
+// already in the user's saved designs shows "Saved" after a reload too; a
+// design the Co-designer saved itself (run_design) is the server design result_id.
+const isSaved = (sourceKey, resultId) => listAllDesigns().some((x) => x.source?.codesigner === sourceKey || (resultId && x.server_id === resultId))
 
-function DesignCard({ d, sourceKey, compact }) {
+// The project the message was sent for (Design mode, target Project or Existing design)
+function targetProject(target) {
+  const pid = (target?.target_layer === 'project' || target?.target_layer === 'result') ? target.project_id : null
+  if (!pid) return null
+  return getProject(`sp-${pid}`) || { id: `sp-${pid}`, name: 'the chosen project', missing: true }
+}
+
+function DesignCard({ d, sourceKey, compact, target }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user } = useAuth()
   // the results page shows "Back to the Co-designer" (DesignTopBar); from the side panel it reopens the panel there
   const codesignerReturn = { to: location.pathname + location.search, panel: !!compact }
-  const [saved, setSaved] = useState(() => isSaved(sourceKey))
+  const project = targetProject(target)
+  const [saved, setSaved] = useState(() => isSaved(sourceKey, d.saved ? d.result_id : null))
   const [err, setErr] = useState('')
+  // the Co-designer already saved it on the server (in the chosen project): fetch the
+  // design lists so it shows in the project without waiting for the next sync
+  useEffect(() => {
+    if (!d.saved || !d.result_id || isSaved(sourceKey, d.result_id)) return
+    syncProjects(user, { fresh: true }).then(() => { if (isSaved(sourceKey, d.result_id)) setSaved(true) })
+  }, [d.saved, d.result_id, sourceKey, user])
   const kind = designKind(d)
   const status = designStatus(d.result)
   if (!kind) return <p className="text-xs text-[#94a3b8]">A {d.member_type} design ran, but the app has no page for it.</p>
   const name = d.name || `${kind.label} (Co-designer)`
+  const where = project ? project.name : 'my designs'
   const save = async () => {
+    setErr('')
     try {
-      // no project_id: inside a project's design hub it is saved to that project (saveDesign), else as a quick design
-      if (!isSaved(sourceKey)) {
-        await saveDesign(kind.element, { name, status, subtitle: 'From the Co-designer', route: kind.route, state: designRouterState(d), source: { codesigner: sourceKey } })
+      if (!isSaved(sourceKey, d.saved ? d.result_id : null)) {
+        // the project chosen for the task; otherwise inside a project's design hub
+        // that project (saveDesign's default), else a quick design
+        const into = project ? { project_id: project.id, project: project.missing ? '' : project.name } : {}
+        await saveDesign(kind.element, { name, status, subtitle: 'From the Co-designer', route: kind.route, state: designRouterState(d), source: { codesigner: sourceKey }, ...into })
       }
       setSaved(true)
     } catch (e) { setErr(e.message) }
@@ -303,7 +324,7 @@ function DesignCard({ d, sourceKey, compact }) {
         </div>
         <div className="flex gap-2">
           <Btn size="sm" onClick={() => navigate(kind.route, { state: { ...designRouterState(d), codesignerReturn } })}><FiExternalLink /> Open report</Btn>
-          <Btn size="sm" variant="primary" onClick={save} disabled={saved}><FiSave /> {saved ? 'Saved' : 'Save to my designs'}</Btn>
+          <Btn size="sm" variant="primary" onClick={save} disabled={saved} data-codesigner-save><FiSave /> {saved ? `Saved to ${where}` : `Save to ${where}`}</Btn>
         </div>
       </div>
       {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
