@@ -185,7 +185,7 @@ function Intro({ onPick, compact }) {
         </p>
       </div>
       <div className={`mt-6 grid grid-cols-1 gap-5 sm:mt-8 ${compact ? '' : 'md:grid-cols-2'}`}>
-        {[['question', 'Ask', FiMessageCircle], ['task', 'Let it design', FiTool]].map(([mode, label, icon]) => { const Icon = icon; return (
+        {[['question', 'Question', FiMessageCircle], ['task', 'Design task', FiTool]].map(([mode, label, icon]) => { const Icon = icon; return (
           <div key={mode}>
             <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#64748b] dark:text-[#94a3b8]"><Icon /> {label}</p>
             <div className="space-y-2">
@@ -468,7 +468,7 @@ function Composer({ busy, onSend, usage, compact, handover }) {
           />
           <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2.5 pt-1">
             <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg bg-[#f1f5f9] p-0.5 dark:bg-[#111827]">
-              {[['question', 'Ask', FiMessageCircle], ['task', 'Design', FiTool]].map(([k, label, icon]) => { const Icon = icon; return (
+              {[['question', 'Question', FiMessageCircle], ['task', 'Design task', FiTool]].map(([k, label, icon]) => { const Icon = icon; return (
                 <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${mode === k ? 'bg-[#0A2F44] text-white shadow-sm dark:bg-[#66a4c2] dark:text-[#0b1620]' : 'text-[#64748b] hover:text-[#0F172A] dark:text-[#94a3b8] dark:hover:text-white'}`}>
                   <Icon /> {label}
@@ -507,7 +507,7 @@ function Composer({ busy, onSend, usage, compact, handover }) {
         {mode === 'task' && needsItem && itemOpts.length > 0 && <p className="mt-2 text-center text-xs text-amber-700 dark:text-amber-300">{LISTS[layer].pick} to send.</p>}
         <p className={`mt-2 text-center text-[11px] ${tooLong ? 'text-red-600' : 'text-[#94a3b8]'}`}>
           {tooLong ? `Too long with the attached design (${full.length.toLocaleString('en-GB')} / ${MAX_PROMPT.toLocaleString('en-GB')} characters).`
-            : mode === 'task' ? 'Design mode can run designs and, when asked, create projects or organisations on the server. Check every result before use.'
+            : mode === 'task' ? 'Design task mode can run designs and, when asked, create projects or organisations on the server. Check every result before use.'
               : 'Enter to send, Shift+Enter for a new line. AI answers can be wrong: check them against the code.'}
         </p>
       </div>
