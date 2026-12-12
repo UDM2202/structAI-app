@@ -7,7 +7,7 @@
 // Co-designer continues from it.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiPlus, FiSend, FiTrash2, FiEdit2, FiPaperclip, FiX, FiExternalLink, FiSave, FiMessageCircle, FiTool, FiAlertTriangle } from 'react-icons/fi'
+import { FiPlus, FiSend, FiTrash2, FiEdit2, FiPaperclip, FiX, FiExternalLink, FiSave, FiMessageCircle, FiTool, FiAlertTriangle, FiCompass } from 'react-icons/fi'
 import Dropdown from '../../components/Dropdown'
 import { useAuth } from '../../contexts/AuthContext'
 import { coDesignerApi } from '../../services/accountsApi'
@@ -97,7 +97,7 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
     <>
       <div className={compact ? 'flex h-full min-h-0 flex-col' : 'flex h-[calc(100dvh-var(--cd-top,81px))] min-h-[28rem] flex-col xl:grid xl:grid-cols-[16rem_minmax(0,1fr)] 2xl:grid-cols-[18rem_minmax(0,1fr)]'} ref={frame}>
         {/* conversations: a dropdown in the panel and on small screens, a list beside the thread on large ones */}
-        <div className={`flex items-center gap-2 border-b border-[#e2e8f0] bg-white p-2 dark:border-[#334155] dark:bg-[#1f2937] ${compact ? '' : 'xl:hidden'}`}>
+        <div className={`flex items-center gap-2 border-b border-[#e2e8f0] bg-white p-2 dark:border-[#334155] dark:bg-[#1f2937] ${compact ? '' : 'xl:hidden'}`} data-tour="cd-conversations">
             <div className="min-w-0 flex-1">
               <Dropdown value={activeId ? String(activeId) : ''} onChange={(v) => open(v ? Number(v) : null)}
                 options={[{ value: '', label: 'New conversation' }, ...(list || []).map((c) => ({ value: String(c.id), label: c.title }))]} />
@@ -107,7 +107,7 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
             {activeId && <Btn size="sm" variant="ghost" title="Delete conversation" aria-label="Delete conversation" onClick={() => setDeleting(list?.find((c) => c.id === activeId) || { id: activeId, title: 'this conversation' })}><FiTrash2 /></Btn>}
           </div>
         {!compact && (
-        <aside className="hidden min-h-0 flex-col border-r border-[#e2e8f0] bg-white dark:border-[#334155] dark:bg-[#1f2937] xl:flex">
+        <aside className="hidden min-h-0 flex-col border-r border-[#e2e8f0] bg-white dark:border-[#334155] dark:bg-[#1f2937] xl:flex" data-tour="cd-conversations">
           <div className="p-3">
             <Btn variant="primary" className="w-full" onClick={() => open(null)}><FiPlus /> New conversation</Btn>
           </div>
@@ -172,6 +172,8 @@ const greeting = () => {
 function Intro({ onPick, compact }) {
   const { user } = useAuth()
   const first = (user?.name || user?.first_name || '').trim().split(/\s+/)[0]
+  const navigate = useNavigate()
+  const location = useLocation()
   return (
     <div className={`mx-auto max-w-4xl ${compact ? 'py-2' : 'py-4 sm:py-8'}`}>
       <div className="flex flex-col items-center text-center">
@@ -183,8 +185,14 @@ function Intro({ onPick, compact }) {
         <p className="mt-3 max-w-lg text-xs leading-relaxed text-[#94a3b8]">
           Numbers come from the Sphere Design Hub engine. The explanations come from the AI and can be wrong, so check them.
         </p>
+        {!compact && (
+          <button type="button" onClick={() => navigate('/co-designer' + location.search, { state: { tour: true } })} data-codesigner-tour
+            className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#0A2F44] hover:underline dark:text-[#66a4c2]">
+            <FiCompass /> New here? Take the tour
+          </button>
+        )}
       </div>
-      <div className={`mt-6 grid grid-cols-1 gap-5 sm:mt-8 ${compact ? '' : 'md:grid-cols-2'}`}>
+      <div className={`mt-6 grid grid-cols-1 gap-5 sm:mt-8 ${compact ? '' : 'md:grid-cols-2'}`} data-tour="cd-examples">
         {[['question', 'Question', FiMessageCircle], ['task', 'Design task', FiTool]].map(([mode, label, icon]) => { const Icon = icon; return (
           <div key={mode}>
             <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#64748b] dark:text-[#94a3b8]"><Icon /> {label}</p>
@@ -463,11 +471,12 @@ function Composer({ busy, onSend, usage, compact, handover }) {
             rows={1}
             maxLength={MAX_PROMPT}
             aria-label="Message the Co-designer"
+            data-tour="cd-input"
             placeholder={mode === 'task' ? 'Describe the element: span, section, loads, grades…' : 'Ask about a clause, a check or a result…'}
             className="block max-h-60 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#94a3b8] focus:outline-none dark:text-white"
           />
           <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2.5 pt-1">
-            <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg bg-[#f1f5f9] p-0.5 dark:bg-[#111827]">
+            <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg bg-[#f1f5f9] p-0.5 dark:bg-[#111827]" data-tour="cd-mode">
               {[['question', 'Question', FiMessageCircle], ['task', 'Design task', FiTool]].map(([k, label, icon]) => { const Icon = icon; return (
                 <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${mode === k ? 'bg-[#0A2F44] text-white shadow-sm dark:bg-[#66a4c2] dark:text-[#0b1620]' : 'text-[#64748b] hover:text-[#0F172A] dark:text-[#94a3b8] dark:hover:text-white'}`}>
@@ -483,13 +492,13 @@ function Composer({ busy, onSend, usage, compact, handover }) {
                 )}
               </>
             )}
-            <button type="button" onClick={() => setPicking(true)} title="Attach one of your saved designs" aria-label="Attach a design"
+            <button type="button" onClick={() => setPicking(true)} title="Attach one of your saved designs" aria-label="Attach a design" data-tour="cd-attach"
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#0F172A] dark:text-[#94a3b8] dark:hover:bg-[#334155] dark:hover:text-white">
               <FiPaperclip /> {!compact && 'Attach'}
             </button>
             <div className="ml-auto flex items-center gap-2.5">
               {usage && <UsageRing usage={usage} />}
-              <button type="submit" disabled={!canSend} aria-label="Send"
+              <button type="submit" disabled={!canSend} aria-label="Send" data-tour="cd-send"
                 className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${canSend ? 'bg-[#0A2F44] text-white shadow-md shadow-[#0A2F44]/25 hover:bg-[#082436] dark:bg-[#66a4c2] dark:text-[#0b1620] dark:hover:bg-[#7fb5cf]' : 'cursor-not-allowed bg-[#e2e8f0] text-[#94a3b8] dark:bg-[#334155] dark:text-[#475569]'}`}>
                 <FiSend size={15} />
               </button>
