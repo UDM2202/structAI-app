@@ -448,8 +448,8 @@ const BeamInput = () => {
                 <div className="mt-3 flex items-start gap-2 rounded-lg border-l-4 border-[#0A2F44] bg-[#e6f0f5] dark:bg-[#1e3a4a] p-3">
                   <FiInfo className="mt-0.5 flex-shrink-0 text-[#0A2F44] dark:text-[#cce1eb]" />
                   <p className="text-xs text-[#0A2F44] dark:text-[#cce1eb]">
-                    Interior supports are always continuous. The engine applies the standard load patterns
-                    (all spans loaded, alternate spans, and adjacent pairs at each support) and takes the envelope.
+                    Interior supports are always continuous. All spans are loaded at once with the full design load.
+                    Pattern loading (alternate or adjacent spans, EC2 5.1.3) is not applied, so check those moments by hand.
                   </p>
                 </div>
               </Section>
