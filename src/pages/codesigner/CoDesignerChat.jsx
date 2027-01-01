@@ -4,7 +4,8 @@
 // SDH engine (and can create organisations / projects on the server); each
 // design it ran comes back with the reply and opens on the app's results page
 // or saves to the user's designs. A saved design can be attached so the
-// Co-designer continues from it.
+// Co-designer continues from it; drawings, photos, PDFs and Word files go with
+// the message and the Co-designer looks at them (ChatFiles.jsx).
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FiPlus, FiSend, FiTrash2, FiEdit2, FiPaperclip, FiX, FiExternalLink, FiSave, FiMessageCircle, FiTool, FiAlertTriangle, FiCompass } from 'react-icons/fi'
@@ -17,7 +18,9 @@ import { getProject, syncProjects } from '../../utils/projectStore'
 import { Btn, Notice, Modal, TextInput, Empty } from '../org/orgUi'
 import Markdown from './Markdown'
 import CoDesignerBot from '../../components/codesigner/CoDesignerBot'
-import { designKind, designStatus, designRouterState, designContext, EXAMPLES } from './codesigner'
+import { designKind, designStatus, designRouterState, designContext, EXAMPLES, FILE_ONLY_PROMPT } from './codesigner'
+import { FileButton, FileChips, MessageFiles } from './ChatFiles'
+import { useChatFiles } from './useChatFiles'
 import { TAKEOVER_PROMPT } from '../../components/codesigner/currentDesign'
 
 // thread and composer share one width: wide enough to use a large screen, never a full-width line
@@ -63,12 +66,13 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
 
   // Send, then wait for the job (the server may answer at once or run it in
   // the background), then reload the conversation.
-  const send = async ({ text, mode, target }) => {
+  const send = async ({ text, mode, target, files = [] }) => {
     setError('')
-    setPending({ text, mode, t0: Date.now() })
+    setPending({ text, mode, files, t0: Date.now() })
+    let start = null
     try {
-      const start = await coDesignerApi.chat({
-        message: text, prompt_type: mode, task_target: mode === 'task' ? target : null, conversation_id: activeId,
+      start = await coDesignerApi.chat({
+        message: text, prompt_type: mode, task_target: mode === 'task' ? target : null, conversation_id: activeId, attachments: files.map((f) => f.id),
       })
       const t0 = Date.now()
       for (;;) {
@@ -82,9 +86,15 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
       loadList()
       return true
     } catch (e) {
+      if (start) {
+        // the message is in the conversation already: show it there, do not offer it again
+        if (start.conversation_id !== activeId) open(start.conversation_id)
+        else loadConvo(start.conversation_id)
+        loadList()
+      }
       if (e.status === 409) setError('This conversation is full. Start a new conversation to continue.')
       else setError(e.message)
-      return false
+      return !!start
     } finally {
       setPending(null)
     }
@@ -137,7 +147,7 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
               {messages.map((m, i) => <Message key={m.id} m={m} live={!pending && i === messages.length - 1} compact={compact} target={messages[i - 1]?.role === 'user' ? messages[i - 1].metadata?.task_target : null} />)}
               {pending && (
                 <>
-                  <UserBubble text={pending.text} />
+                  <UserBubble text={pending.text.split('\n\n---\n')[0]} files={pending.files} />
                   <Thinking pending={pending} />
                 </>
               )}
@@ -212,12 +222,13 @@ function Intro({ onPick, compact }) {
   )
 }
 
-function UserBubble({ text, attached = false }) {
+function UserBubble({ text, attached = false, files }) {
   return (
     <div className="flex justify-end">
       <div className="max-w-[92%] sm:max-w-[80%] rounded-2xl rounded-br-md bg-[#0A2F44] px-4 py-2.5 text-sm text-white shadow-sm dark:bg-[#1e3a4a]">
         <p className="whitespace-pre-line">{text}</p>
         {attached && <p className="mt-2 border-t border-white/20 pt-2 text-xs text-white/70"><FiPaperclip className="mr-1 inline" />A design was attached</p>}
+        <MessageFiles files={files} />
       </div>
     </div>
   )
@@ -262,7 +273,7 @@ function Thinking({ pending }) {
 function Message({ m, live, compact, target }) {
   if (m.role === 'user') {
     const [first, ...rest] = m.content.split('\n\n---\n')
-    return <UserBubble text={first} attached={rest.length > 0} />
+    return <UserBubble text={first} attached={rest.length > 0} files={m.metadata?.attachments} />
   }
   const md = m.metadata || {}
   return (
@@ -349,6 +360,8 @@ function Composer({ busy, onSend, usage, compact, handover }) {
   const [attach, setAttach] = useState('')
   const [picking, setPicking] = useState(false)
   const [takeover, setTakeover] = useState(false) // the page's design goes with the message
+  const upload = useChatFiles()
+  const [dragging, setDragging] = useState(false)
   const startTakeover = () => {
     setTakeover(true); setAttach(''); setMode('task'); setTarget('user')
     setText((t) => t.trim() ? t : TAKEOVER_PROMPT[handover.kind])
@@ -403,18 +416,21 @@ function Composer({ busy, onSend, usage, compact, handover }) {
     return { target_layer: 'organisation', organization_id: n }
   }
 
-  const full = takeover && handover?.context ? `${text.trim()}\n\n---\n${handover.context}`
-    : attached ? `${text.trim()}\n\n---\n${designContext(attached, ELEMENTS[attached.element]?.label || attached.element)}` : text.trim()
+  // a file can go on its own
+  const words = text.trim() || (upload.files.length ? FILE_ONLY_PROMPT : '')
+  const full = takeover && handover?.context ? `${words}\n\n---\n${handover.context}`
+    : attached ? `${words}\n\n---\n${designContext(attached, ELEMENTS[attached.element]?.label || attached.element)}` : words
   const tooLong = full.length > MAX_PROMPT
 
   const submit = async (e) => {
     e?.preventDefault()
-    if (!text.trim() || busy || tooLong || (mode === 'task' && needsItem)) return
+    if (!words || busy || upload.busy || tooLong || (mode === 'task' && needsItem)) return
     // clear at once (the message shows in the thread); put it back if sending failed
     const before = { text, attach, takeover }
+    const files = upload.take()
     setText(''); setAttach(''); setTakeover(false)
-    const ok = await onSend({ text: full, mode, target: mode === 'task' ? targetObj() : null })
-    if (!ok) { setText(before.text); setAttach(before.attach); setTakeover(before.takeover) }
+    const ok = await onSend({ text: full, mode, files, target: mode === 'task' ? targetObj() : null })
+    if (!ok) { setText(before.text); setAttach(before.attach); setTakeover(before.takeover); upload.restore(files) }
   }
 
   // the box grows with the text up to ~10 lines, then scrolls
@@ -426,9 +442,13 @@ function Composer({ busy, onSend, usage, compact, handover }) {
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`
   }, [text])
 
-  const canSend = !busy && !!text.trim() && !tooLong && !(mode === 'task' && needsItem)
+  const canSend = !busy && !upload.busy && !!words && !tooLong && !(mode === 'task' && needsItem)
   return (
-    <form onSubmit={submit} className={compact ? 'px-3 pb-3 pt-2' : 'px-3 pb-3 pt-2 sm:px-6 sm:pb-4 lg:px-10'}>
+    <form onSubmit={submit}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
+      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); upload.add(e.dataTransfer.files) } setDragging(false) }}
+      className={compact ? 'px-3 pb-3 pt-2' : 'px-3 pb-3 pt-2 sm:px-6 sm:pb-4 lg:px-10'}>
       <div className={`mx-auto w-full ${compact ? '' : WIDE}`}>
         {handover && !takeover && (
           <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-xs dark:border-[#334155] dark:bg-[#1f2937]" data-takeover>
@@ -446,7 +466,11 @@ function Composer({ busy, onSend, usage, compact, handover }) {
             )}
           </div>
         )}
-        <div className="rounded-2xl border border-[#cbd5e1] bg-white shadow-[0_8px_30px_-12px_rgba(15,23,42,0.25)] transition focus-within:border-[#0A2F44] focus-within:ring-4 focus-within:ring-[#0A2F44]/10 dark:border-[#334155] dark:bg-[#1f2937] dark:shadow-[0_10px_40px_-12px_rgba(0,0,0,0.7)] dark:focus-within:border-[#66a4c2] dark:focus-within:ring-[#66a4c2]/10">
+        <div className="relative rounded-2xl border border-[#cbd5e1] bg-white shadow-[0_8px_30px_-12px_rgba(15,23,42,0.25)] transition focus-within:border-[#0A2F44] focus-within:ring-4 focus-within:ring-[#0A2F44]/10 dark:border-[#334155] dark:bg-[#1f2937] dark:shadow-[0_10px_40px_-12px_rgba(0,0,0,0.7)] dark:focus-within:border-[#66a4c2] dark:focus-within:ring-[#66a4c2]/10">
+          {dragging && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#0A2F44] bg-white/90 text-sm font-medium text-[#0A2F44] dark:border-[#66a4c2] dark:bg-[#1f2937]/90 dark:text-[#66a4c2]">Drop the drawing, PDF or Word file here</div>
+          )}
+          <FileChips files={upload.files} onRemove={upload.remove} />
           {takeover && handover && (
             <div className="px-3 pt-3">
               <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#0A2F44]/40 bg-[#f0f7fb] px-2 py-1 text-xs text-[#0A2F44] dark:border-[#66a4c2]/40 dark:bg-[#132b3a] dark:text-[#66a4c2]" data-takeover-chip>
@@ -468,6 +492,7 @@ function Composer({ busy, onSend, usage, compact, handover }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
+            onPaste={(e) => { const pics = Array.from(e.clipboardData.files || []); if (pics.length) { e.preventDefault(); upload.add(pics) } }}
             rows={1}
             maxLength={MAX_PROMPT}
             aria-label="Message the Co-designer"
@@ -492,9 +517,10 @@ function Composer({ busy, onSend, usage, compact, handover }) {
                 )}
               </>
             )}
+            <FileButton onFiles={upload.add} compact={compact} />
             <button type="button" onClick={() => setPicking(true)} title="Attach one of your saved designs" aria-label="Attach a design" data-tour="cd-attach"
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#0F172A] dark:text-[#94a3b8] dark:hover:bg-[#334155] dark:hover:text-white">
-              <FiPaperclip /> {!compact && 'Attach'}
+              <FiPaperclip /> {!compact && 'Saved design'}
             </button>
             <div className="ml-auto flex items-center gap-2.5">
               {usage && <UsageRing usage={usage} />}
@@ -514,8 +540,10 @@ function Composer({ busy, onSend, usage, compact, handover }) {
           </p>
         )}
         {mode === 'task' && needsItem && itemOpts.length > 0 && <p className="mt-2 text-center text-xs text-amber-700 dark:text-amber-300">{LISTS[layer].pick} to send.</p>}
+        {upload.error && <p role="alert" className="mt-2 text-center text-xs text-red-600 dark:text-red-400">{upload.error}</p>}
         <p className={`mt-2 text-center text-[11px] ${tooLong ? 'text-red-600' : 'text-[#94a3b8]'}`}>
           {tooLong ? `Too long with the attached design (${full.length.toLocaleString('en-GB')} / ${MAX_PROMPT.toLocaleString('en-GB')} characters).`
+            : upload.files.length ? 'Attached files are sent to the AI model. It can misread a drawing: check every value it lists.'
             : mode === 'task' ? 'Design task mode can run designs and, when asked, create projects or organisations on the server. Check every result before use.'
               : 'Enter to send, Shift+Enter for a new line. AI answers can be wrong: check them against the code.'}
         </p>
