@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { pullPrefs, clearLocalPrefs } from '../utils/userPrefs';
+import { clearViewCache } from '../utils/viewCache';
 import { authApi, communityApi, setTokens, clearTokens, getTokens, tokenUserId, SESSION_EXPIRED } from '../services/accountsApi';
 
 // Sign-in goes to the accounts server (Django, services/accountsApi.js): real
@@ -118,6 +119,7 @@ export const AuthProvider = ({ children }) => {
   // Name / username: server first. Other details: the account preference,
   // else this browser's record (then copied up once).
   const completeSignIn = async (tokens, remember, extra = {}) => {
+    clearViewCache();
     setTokens(tokens, remember);
     const serverId = tokenUserId(tokens.access);
     let account = {};
@@ -267,6 +269,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     setProfile(null);
     clearTokens();
+    clearViewCache();
     localStorage.removeItem('auth_user');
     sessionStorage.removeItem('auth_user');
     clearLocalPrefs();   // kept on the server; back at the next sign-in

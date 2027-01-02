@@ -15,6 +15,8 @@ import { useWorkspace } from '../../contexts/WorkspaceContext'
 import { deleteDesign, listElementDesigns, openDesign, saveDesign } from '../../utils/savedDesigns'
 import { ALL_WS } from '../../utils/projects'
 import { projectEditable } from '../../utils/orgRbac'
+import { recall, remember } from '../../utils/viewCache'
+import BrickLoader from '../../components/ui/BrickLoader'
 import FloorWorkspace from './FloorWorkspace'
 import StartScreen from './StartScreen'
 import BuildingPdf from './BuildingPdf'
@@ -30,17 +32,19 @@ export default function DetailingPage() {
   const { workspaces, listUserProjects } = useWorkspace()
   const { state } = useLocation(), navigate = useNavigate()
   const me = user?.id || 'guest'
-  const [jobs, setJobs] = useState(null)
-  const [jobId, setJobId] = useState(null)
-  const [floorId, setFloorId] = useState(null)
+  // coming back to the page: start from what was open, so nothing else shows first
+  const [kept] = useState(() => (state?.detailingJob ? null : recall(`detailing:${me}`)))
+  const [jobs, setJobs] = useState(kept?.jobs || null)
+  const [jobId, setJobId] = useState(kept?.jobId || null)
+  const [floorId, setFloorId] = useState(kept?.floorId || null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [modal, setModal] = useState(null)         // { kind, ... }
   const [toast, setToast] = useState('')
   const [printing, setPrinting] = useState(false)
-  const loadedFor = useRef(null)                   // whose buildings are in `jobs`
-  const stored = useRef(new Map())                 // job id -> the object last written
+  const loadedFor = useRef(kept ? me : null)                   // whose buildings are in `jobs`
+  const stored = useRef(kept?.stored || new Map())                 // job id -> the object last written
 
   // ---- load, and take in a building opened from Saved Designs
   const opened = state?.detailingJob, openedId = state?.savedDesignId
@@ -78,7 +82,11 @@ export default function DetailingPage() {
     const t = setTimeout(write, 300)
     return () => { clearTimeout(t); write() }
   }, [jobs])
-  useEffect(() => { if (jobs) sessionStorage.setItem(LAST, JSON.stringify({ job: jobId, floor: floorId })) }, [jobs, jobId, floorId])
+  useEffect(() => {
+    if (!jobs) return
+    sessionStorage.setItem(LAST, JSON.stringify({ job: jobId, floor: floorId }))
+    remember(`detailing:${me}`, { jobs, jobId, floorId, stored: stored.current })
+  }, [jobs, jobId, floorId, me])
 
   const job = jobs?.find((j) => j.id === jobId) || null
   const floor = job && (job.floors.find((f) => f.id === floorId) || job.floors[0])
@@ -154,6 +162,7 @@ export default function DetailingPage() {
         onRename={(c) => setModal({ kind: 'rename', id: c.id, value: c.title })} onDelete={(c) => setModal({ kind: 'drop', id: c.id, name: c.title })} />
       <div className="space-y-5 p-4 sm:p-6 lg:p-8">
         {note && <Notice><span>{note}</span> <button type="button" className="ml-2 underline" onClick={() => setNote('')}>Dismiss</button></Notice>}
+        {!jobs && <BrickLoader size="sm" className="py-16" label="Opening your buildings..." />}
         {jobs && !job && <div className="flex justify-end"><TopBtn phone icon={FiFolder} label="Open saved building" shortcut="open" hint="Ctrl+O" onClick={() => setModal({ kind: 'open' })} /></div>}
         {jobs && !job && <StartScreen key="new" busy={busy} error={error} onFiles={upload} />}
         {job && (

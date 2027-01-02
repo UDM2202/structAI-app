@@ -23,6 +23,8 @@ import { AttachMenu, FileChips, MessageFiles } from './ChatFiles'
 import ConversationTabs from './ConversationTabs'
 import { useChatFiles } from './useChatFiles'
 import { TAKEOVER_PROMPT } from '../../components/codesigner/currentDesign'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { remember, useRemembered } from '../../utils/viewCache'
 
 // thread and composer share one width: wide enough to use a large screen, never a full-width line
 const WIDE = 'max-w-5xl 2xl:max-w-6xl'
@@ -35,8 +37,8 @@ const STATUS_CLS = { PASS: 'text-emerald-600 dark:text-emerald-400', FAIL: 'text
 
 // activeId: open conversation (null = new); onOpen(id) changes it.
 export default function CoDesignerChat({ activeId, onOpen, compact = false, handover = null }) {
-  const [list, setList] = useState(null)
-  const [convo, setConvo] = useState(null)
+  const [list, setList] = useRemembered('codesigner:list')
+  const [convo, setConvo] = useRemembered(`codesigner:${activeId}`)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null) // { text } while a job runs
   const [renaming, setRenaming] = useState(null)
@@ -54,14 +56,14 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
     return () => window.removeEventListener('resize', fit)
   }, [compact])
 
-  const loadList = useCallback(() => coDesignerApi.conversations().then(setList).catch((e) => setError(e.message)), [])
+  const loadList = useCallback(() => coDesignerApi.conversations().then(setList).catch((e) => setError(e.message)), [setList])
   useEffect(() => { Promise.resolve().then(loadList) }, [loadList])
 
   const loadConvo = useCallback(async (id) => {
     if (!id) { setConvo(null); return }
     try { setConvo(await coDesignerApi.conversation(id)) }
-    catch (e) { setError(e.status === 404 ? 'That conversation no longer exists.' : e.message); setConvo(null) }
-  }, [])
+    catch (e) { setError(e.status === 404 ? 'That conversation no longer exists.' : e.message); if (e.status === 404) setConvo(null) }
+  }, [setConvo])
   useEffect(() => { Promise.resolve().then(() => loadConvo(activeId)) }, [activeId, loadConvo])
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [convo, pending])
 
@@ -84,8 +86,11 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
         if (Date.now() - t0 > POLL_LIMIT_MS) throw new Error('The Co-designer is taking too long. Its reply will appear in this conversation when it finishes.')
         await new Promise((r) => setTimeout(r, POLL_MS))
       }
-      if (start.conversation_id !== activeId) open(start.conversation_id)
-      else await loadConvo(start.conversation_id)
+      if (start.conversation_id !== activeId) {
+        // have the reply ready before switching to the new conversation
+        try { remember(`codesigner:${start.conversation_id}`, await coDesignerApi.conversation(start.conversation_id)) } catch { /* loaded on opening */ }
+        open(start.conversation_id)
+      } else await loadConvo(start.conversation_id)
       loadList()
       return true
     } catch (e) {
@@ -116,7 +121,7 @@ export default function CoDesignerChat({ activeId, onOpen, compact = false, hand
           <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'px-3 py-4' : 'px-3 py-5 sm:px-6 lg:px-10 lg:py-8'}`}>
             <div className={`mx-auto w-full space-y-6 ${compact ? '' : WIDE}`}>
               {!activeId && !pending && <Intro compact={compact} onPick={(text, mode) => send({ text, mode, target: { target_layer: 'user' } })} />}
-              {activeId && !convo && !error && <Empty>Loading…</Empty>}
+              {activeId && !convo && !error && <BrickLoader size="sm" />}
               {messages.map((m, i) => <Message key={m.id} m={m} live={!pending && i === messages.length - 1} compact={compact} target={messages[i - 1]?.role === 'user' ? messages[i - 1].metadata?.task_target : null} />)}
               {pending && (
                 <>
@@ -328,7 +333,7 @@ function Composer({ busy, onSend, usage, compact, handover }) {
   const { user } = useAuth()
   const [text, setText] = useState('')
   const [mode, setMode] = useState('question')
-  const [targets, setTargets] = useState(null)
+  const [targets, setTargets] = useRemembered('codesigner:targets')
   const [target, setTarget] = useState('user')
   const [attach, setAttach] = useState('')
   const [picking, setPicking] = useState(false)
@@ -342,9 +347,9 @@ function Composer({ busy, onSend, usage, compact, handover }) {
   }
 
   useEffect(() => {
-    if (mode !== 'task' || targets) return
-    coDesignerApi.targets().then(setTargets).catch(() => setTargets({ organizations: [], projects: [], results: [] }))
-  }, [mode, targets])
+    if (mode !== 'task') return
+    coDesignerApi.targets().then(setTargets).catch(() => setTargets((t) => t || { organizations: [], projects: [], results: [] }))
+  }, [mode, setTargets])
 
   const myDesigns = useMemo(() => listAllDesigns().filter((d) => !ELEMENTS[d.element]?.drawings && (!d.owner_id || d.owner_id === user?.id)), [user])
   const attached = myDesigns.find((d) => `${d.element}:${d.id}` === attach)

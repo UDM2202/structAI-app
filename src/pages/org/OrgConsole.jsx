@@ -16,6 +16,7 @@ import OrgMembers from './OrgMembers'
 import OrgRoles from './OrgRoles'
 import OrgAudit from './OrgAudit'
 import OrgSettings from './OrgSettings'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 const BLUEPRINT = {
   backgroundColor: '#0A2F44',
@@ -78,7 +79,7 @@ export default function OrgConsole({ initialTab }) {
   if (!org && syncing) {
     return (
       <AccountLayout title="Organisation" subtitle="Loading">
-        <div className="p-4 sm:p-8"><Empty>Loading the organisation…</Empty></div>
+        <div className="p-4 sm:p-8"><BrickLoader size="sm" className="py-16" label="Opening the organisation..." /></div>
       </AccountLayout>
     )
   }

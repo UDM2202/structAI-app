@@ -9,6 +9,8 @@ import { useNotifications } from '../contexts/NotificationContext'
 import { useAuth } from '../contexts/AuthContext'
 import * as orgStore from '../utils/orgStore'
 import { Btn, Notice } from './org/orgUi'
+import BrickLoader from '../components/ui/BrickLoader'
+import { useRemembered } from '../utils/viewCache'
 
 const ICONS = {
   invite: <FiUserPlus className="text-blue-500" />,
@@ -35,16 +37,14 @@ export default function NotificationsPage() {
   const { notifications, unreadCount, markAsRead, markAllAsRead, acceptInvite, rejectInvite, deleteNotification, loadNotifications } = useNotifications()
   const navigate = useNavigate()
   const [filter, setFilter] = useState('all')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useRemembered('notifications:loading', true)   // true only until the first answer
   const [acting, setActing] = useState(null)
   const [msg, setMsg] = useState(null)
 
   // fresh from the server: an emailed invitation may be seconds old
   useEffect(() => {
-    let live = true
     Promise.all([orgStore.syncOrgs(user, { fresh: true }).catch(() => {}), loadNotifications()])
-      .finally(() => { if (live) setLoading(false) })
-    return () => { live = false }
+      .finally(() => setLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, [user?.id])
 
@@ -86,7 +86,7 @@ export default function NotificationsPage() {
 
       <section className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-sm dark:border-[#334155] dark:bg-[#1f2937]">
         {loading && !notifications.length ? (
-          <p className="px-5 py-10 text-center text-sm text-[#64748b] dark:text-[#94a3b8]" role="status">Loading your notifications…</p>
+          <BrickLoader size="sm" />
         ) : !shown.length ? (
           <div className="px-5 py-12 text-center">
             <FiBell className="mx-auto mb-2 text-3xl text-[#cbd5e1] dark:text-[#475569]" />

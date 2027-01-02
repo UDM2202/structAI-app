@@ -27,18 +27,59 @@
         background: #f3f4f6; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
       html.dark #boot-splash { background: #111827; }
       #root:not(:empty) + #boot-splash { display: none; }
-      #boot-splash .b { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 8px; background: #0A2F44;
-        display: flex; align-items: center; justify-content: center; color: #fff; font-size: 24px; font-weight: 700;
-        animation: boot-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
-      #boot-splash p { margin: 0; text-align: center; color: #6b7280; font-size: 16px; }
-      html.dark #boot-splash p { color: #9ca3af; }
-      @keyframes boot-pulse { 50% { opacity: .5; } }
-      @media (prefers-reduced-motion: reduce) { #boot-splash .b { animation: none; } }
+      /* The SDH square built from small bricks that drop in one by one and click together, bottom
+         row first, then fall away and start again. Also used by components/ui/BrickLoader.jsx. */
+      .brick-load { --t: 3.6s; --s: 1; --face: #0A2F44; --stud: #1f5675; --seam: rgba(255, 255, 255, .17); position: relative; width: 96px; height: 96px; margin: 96px auto 0;
+        transform-origin: 50% 100%; animation: brick-click var(--t) infinite; }
+      html.dark .brick-load { --face: #124460; --stud: #3b7fa3; --seam: rgba(255, 255, 255, .2); }
+      .brick-load i { position: absolute; height: 16px; background: var(--face) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Ctext x='48' y='61' text-anchor='middle' font-family='Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size='37' font-weight='700' fill='%23fff'%3ESDH%3C/text%3E%3C/svg%3E") no-repeat; box-shadow: inset 0 0 0 .5px var(--seam), inset 0 1px 0 var(--seam);
+        animation: brick-drop var(--t) calc(var(--d) * var(--s)) infinite backwards; }
+      .brick-load i::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px;
+        background: var(--stud);
+        -webkit-mask: linear-gradient(90deg, transparent 4px, #000 4px 12px, transparent 12px) 0 0 / 16px 100%; mask: linear-gradient(90deg, transparent 4px, #000 4px 12px, transparent 12px) 0 0 / 16px 100%; }
+      .brick-load i:nth-child(1) { left: 0px; top: 80px; width: 32px; background-position: -0px -80px; --d: 0ms; --x: -10px; --r: -14deg; border-bottom-left-radius: 7px; }
+      .brick-load i:nth-child(2) { left: 32px; top: 80px; width: 32px; background-position: -32px -80px; --d: 110ms; --x: 12px; --r: 10deg; }
+      .brick-load i:nth-child(3) { left: 64px; top: 80px; width: 32px; background-position: -64px -80px; --d: 55ms; --x: -10px; --r: -8deg; border-bottom-right-radius: 7px; }
+      .brick-load i:nth-child(4) { left: 0px; top: 64px; width: 16px; background-position: -0px -64px; --d: 220ms; --x: 6px; --r: 10deg; }
+      .brick-load i:nth-child(5) { left: 16px; top: 64px; width: 32px; background-position: -16px -64px; --d: 330ms; --x: -7px; --r: -8deg; }
+      .brick-load i:nth-child(6) { left: 48px; top: 64px; width: 32px; background-position: -48px -64px; --d: 275ms; --x: 6px; --r: 13deg; }
+      .brick-load i:nth-child(7) { left: 80px; top: 64px; width: 16px; background-position: -80px -64px; --d: 165ms; --x: -7px; --r: -14deg; }
+      .brick-load i:nth-child(8) { left: 0px; top: 48px; width: 32px; background-position: -0px -48px; --d: 440ms; --x: 12px; --r: -8deg; }
+      .brick-load i:nth-child(9) { left: 32px; top: 48px; width: 32px; background-position: -32px -48px; --d: 385ms; --x: -10px; --r: 13deg; }
+      .brick-load i:nth-child(10) { left: 64px; top: 48px; width: 32px; background-position: -64px -48px; --d: 495ms; --x: 12px; --r: -14deg; }
+      .brick-load i:nth-child(11) { left: 0px; top: 32px; width: 16px; background-position: -0px -32px; --d: 550ms; --x: -7px; --r: 13deg; }
+      .brick-load i:nth-child(12) { left: 16px; top: 32px; width: 32px; background-position: -16px -32px; --d: 715ms; --x: 6px; --r: -14deg; }
+      .brick-load i:nth-child(13) { left: 48px; top: 32px; width: 32px; background-position: -48px -32px; --d: 605ms; --x: -7px; --r: 10deg; }
+      .brick-load i:nth-child(14) { left: 80px; top: 32px; width: 16px; background-position: -80px -32px; --d: 660ms; --x: 6px; --r: -8deg; }
+      .brick-load i:nth-child(15) { left: 0px; top: 16px; width: 32px; background-position: -0px -16px; --d: 825ms; --x: -10px; --r: -14deg; }
+      .brick-load i:nth-child(16) { left: 32px; top: 16px; width: 32px; background-position: -32px -16px; --d: 880ms; --x: 12px; --r: 10deg; }
+      .brick-load i:nth-child(17) { left: 64px; top: 16px; width: 32px; background-position: -64px -16px; --d: 770ms; --x: -10px; --r: -8deg; }
+      .brick-load i:nth-child(18) { left: 0px; top: 0px; width: 16px; background-position: -0px -0px; --d: 1045ms; --x: 6px; --r: 10deg; }
+      .brick-load i:nth-child(19) { left: 16px; top: 0px; width: 32px; background-position: -16px -0px; --d: 935ms; --x: -7px; --r: -8deg; }
+      .brick-load i:nth-child(20) { left: 48px; top: 0px; width: 32px; background-position: -48px -0px; --d: 1100ms; --x: 6px; --r: 13deg; }
+      .brick-load i:nth-child(21) { left: 80px; top: 0px; width: 16px; background-position: -80px -0px; --d: 990ms; --x: -7px; --r: -14deg; }
+      .brick-load.sm { zoom: .5; }
+      .brick-load.xs { display: inline-block; flex: none; zoom: .3; margin: 30px 0 0; }
+      .brick-wait { padding: 16px; animation: brick-in .2s .25s backwards; }
+      @keyframes brick-in { from { opacity: 0; } }
+      .brick-load + p { margin: 24px 0 0; text-align: center; color: #6b7280; font-size: 16px; }
+      html.dark .brick-load + p { color: #9ca3af; }
+      .brick-wait .brick-load + p { margin-top: 12px; font-size: 13px; }
+      @keyframes brick-drop {
+        0% { transform: translate(var(--x), -96px) rotate(var(--r)); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+        3% { opacity: 1; }
+        10% { transform: translateY(-3px); animation-timing-function: linear; }
+        12% { transform: translateY(1px); }
+        14%, 62% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+        72%, 100% { transform: translate(var(--x), 46px) rotate(var(--r)); opacity: 0; }
+      }
+      @keyframes brick-click { 0%, 46%, 53%, 100% { transform: none; } 48.5% { transform: scale(1.03, .95); } 51% { transform: scale(.995, 1.015); } }
+      @media (prefers-reduced-motion: reduce) { .brick-load, .brick-load i { animation: none; } }
     </style>
   </head>
   <body>
     <div id="root"></div>
-    <div id="boot-splash" role="status" aria-live="polite"><div><div class="b">SDH</div><p>Loading...</p></div></div>
+    <div id="boot-splash" role="status" aria-live="polite"><div><div class="brick-load" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Loading...</p></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

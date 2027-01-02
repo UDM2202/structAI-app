@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { Notice } from '../org/orgUi'
 import { SecurityShell, Card, LinkCard, StatusChip } from './securityUi'
 import { useAccountFacts } from './useAccountFacts'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 export default function SecurityPage() {
   const { user } = useAuth()
@@ -19,7 +20,7 @@ export default function SecurityPage() {
     <SecurityShell back={null} intro="Manage your password and authentication settings.">
       {message && <Notice tone="ok">{message}</Notice>}
       <Card title="Security settings">
-        {!facts ? <p className="text-sm text-[#64748b] dark:text-[#94a3b8]" role="status">Loading your account…</p> : <div className="space-y-3">
+        {!facts ? <BrickLoader size="sm" /> : <div className="space-y-3">
           {!hasPassword && <LinkCard to="/set-password" icon={FiKey} title="Set Password" text="Create a password for your account." />}
           {hasPassword && <LinkCard to="/change-password" icon={FiLock} title="Change Password" text="Update your existing password." />}
           <LinkCard to="/two-factor" icon={FiShield} title="Two-Factor Authentication" text="Secure your account with an extra verification step."

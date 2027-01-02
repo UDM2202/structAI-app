@@ -12,6 +12,7 @@ import * as chat from '../../services/chatService'
 import { Avatar } from '../ui/UserMenu'
 import Dropdown from '../Dropdown'
 import { openDesign, ELEMENTS } from '../../utils/savedDesigns'
+import { useRemembered } from '../../utils/viewCache'
 
 const pad = (n) => String(n).padStart(2, '0')
 const time = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
@@ -43,9 +44,9 @@ function Body({ text, members }) {
 
 export default function ProjectChat({ project, user, members = [], designs = [], initialDesign = null, compact = false }) {
   const navigate = useNavigate()
-  const [channels, setChannels] = useState([])
-  const [activeId, setActiveId] = useState(null)
-  const [messages, setMessages] = useState([])
+  const [channels, setChannels] = useRemembered(`chat:${project.id}`, [])
+  const [activeId, setActiveId] = useState(initialDesign ? null : channels[0]?.id || null)
+  const [messages, setMessages] = useRemembered(`chat:messages:${activeId}`, [])
   const [unread, setUnread] = useState({})
   const [draft, setDraft] = useState('')
   const [mention, setMention] = useState(null) // { query, start }
@@ -58,7 +59,7 @@ export default function ProjectChat({ project, user, members = [], designs = [],
     setChannels(list)
     setUnread(await chat.unreadCounts(project.id, user.id))
     return list
-  }, [project.id, user.id])
+  }, [project.id, user.id, setChannels])
 
   // first load: open the design's thread if asked for, else General
   useEffect(() => {
@@ -67,7 +68,7 @@ export default function ProjectChat({ project, user, members = [], designs = [],
       let target = null
       if (initialDesign) target = await chat.openDesignThread(project.id, initialDesign)
       const list = await reload()
-      if (alive) setActiveId((target || list[0])?.id || null)
+      if (alive) setActiveId((cur) => target?.id || (list.some((c) => c.id === cur) ? cur : list[0]?.id || null))
     })()
     return () => { alive = false }
   }, [project.id, initialDesign?.id, reload]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +90,7 @@ export default function ProjectChat({ project, user, members = [], designs = [],
       if (e.type === 'storage') load()
     })
     return () => { alive = false; off() }
-  }, [activeId, user.id, reload])
+  }, [activeId, user.id, reload, setMessages])
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight

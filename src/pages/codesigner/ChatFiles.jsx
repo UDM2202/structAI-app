@@ -7,6 +7,7 @@ import { FiChevronLeft, FiChevronRight, FiFileText, FiFolder, FiImage, FiLoader,
 import { coDesignerApi } from '../../services/accountsApi'
 import { Modal } from '../org/orgUi'
 import { FILE_ACCEPT, MAX_FILE_MB } from './codesigner'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 const pagesText = (f) => f.kind === 'image' ? 'Picture'
   : f.kind === 'docx' ? (f.pages ? `Word, ${f.pages}${f.total_pages > f.pages ? ` of ${f.total_pages}` : ''} picture${f.pages === 1 ? '' : 's'}` : 'Word, text only')
@@ -138,7 +139,7 @@ function Viewer({ file, onClose }) {
       </div>
       <div className="flex h-[70vh] items-center justify-center overflow-auto rounded bg-[#f1f5f9] dark:bg-[#111827]">
         {url ? <a href={url} target="_blank" rel="noreferrer" title="Open at full size" className="flex h-full w-full items-center justify-center"><img src={url} alt={`${file.name}, page ${n}`} className="max-h-full max-w-full object-contain" /></a>
-          : <span className="text-xs text-[#64748b]">{failed ? 'This page could not be loaded.' : 'Loading…'}</span>}
+          : failed ? <span className="text-xs text-[#64748b]">This page could not be loaded.</span> : <BrickLoader size="sm" />}
       </div>
     </Modal>
   )

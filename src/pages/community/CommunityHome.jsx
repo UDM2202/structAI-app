@@ -13,6 +13,8 @@ import { TagChip, Avatar } from './communityUi'
 import { timeAgo, useCommunityMe, CARD } from './community'
 import { PostCard, Composer, PersonRow, LocationEditor } from './feedUi'
 import { countryName, placeLabel, regionFromLocation } from './location'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { useRemembered } from '../../utils/viewCache'
 
 const KINDS = [
   { value: '', label: 'All posts' },
@@ -25,15 +27,15 @@ const KINDS = [
 export default function CommunityHome() {
   const [params, setParams] = useSearchParams()
   const [me] = useCommunityMe()
-  const [profile, setProfile] = useState(null)
-  const [tags, setTags] = useState([])
-  const [network, setNetwork] = useState(null)
-  const loadProfile = useCallback(() => communityApi.myProfile().then(setProfile).catch(() => setProfile(null)), [])
+  const [profile, setProfile] = useRemembered('community:me')
+  const [tags, setTags] = useRemembered('community:tags', [])
+  const [network, setNetwork] = useRemembered('community:network')
+  const loadProfile = useCallback(() => communityApi.myProfile().then(setProfile).catch(() => {}), [setProfile])
   useEffect(() => {
     loadProfile()
-    communityApi.tags().then(setTags).catch(() => setTags([]))
-    communityApi.network().then(setNetwork).catch(() => setNetwork(null))
-  }, [loadProfile])
+    communityApi.tags().then(setTags).catch(() => {})
+    communityApi.network().then(setNetwork).catch(() => {})
+  }, [loadProfile, setTags, setNetwork])
 
   const hasPlace = !!(profile && (profile.city || profile.country_code))
   const feeds = [
@@ -100,7 +102,7 @@ export default function CommunityHome() {
 }
 
 function ProfileCard({ profile, network, me, onActivity }) {
-  if (!profile) return <div className={`${CARD} h-48 animate-pulse`} />
+  if (!profile) return <div className={`${CARD} h-48`} />
   const invites = network?.received?.length || 0
   return (
     <div className={`${CARD} overflow-hidden`} data-profile-card>
@@ -166,19 +168,20 @@ function FeedTabs({ feeds, feed, hasPlace, onPick }) {
 }
 
 function Feed({ feed, params, set, canWrite, hasPlace }) {
-  const [posts, setPosts] = useState(null)
-  const [next, setNext] = useState(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState(params.get('q') || '')
   const kind = params.get('kind') || ''
   const tag = params.get('tag') || ''
+  const key = `community:feed:${feed}:${kind}:${tag}:${params.get('q') || ''}`
+  const [posts, setPosts] = useRemembered(key)
+  const [next, setNext] = useRemembered(`${key}:next`)
   const load = useCallback(async (page) => {
     try {
       const data = await communityApi.posts({ feed, kind, tag, q: params.get('q') || '', page })
       setPosts((cur) => (page > 1 ? [...(cur || []), ...data.results] : data.results))
       setNext(data.next)
     } catch (e) { setError(e.message) }
-  }, [feed, kind, tag, params])
+  }, [feed, kind, tag, params, setPosts, setNext])
   useEffect(() => { Promise.resolve().then(() => load(1)) }, [load])
 
   const empty = {
@@ -202,7 +205,7 @@ function Feed({ feed, params, set, canWrite, hasPlace }) {
       </div>
       {feed === 'for_you' && !hasPlace && <p className="text-xs text-[#94a3b8]">Set your location to see posts from engineers near you first.</p>}
       {error && <Notice tone="error">{error}</Notice>}
-      {!posts && !error && [0, 1].map((i) => <div key={i} className={`${CARD} h-40 animate-pulse`} />)}
+      {!posts && !error && <div className={CARD}><BrickLoader size="sm" /></div>}
       {posts?.length === 0 && <div className={`${CARD} p-8 text-center text-sm text-[#64748b] dark:text-[#94a3b8]`}>{empty}</div>}
       {posts?.map((p) => <PostCard key={p.id} post={p} canWrite={canWrite} onUpdate={(np) => setPosts((cur) => cur.map((x) => (x.id === np.id ? np : x)))} />)}
       {next && <button type="button" onClick={() => load(next)} className="w-full rounded-xl border border-[#e2e8f0] bg-white py-2.5 text-sm font-medium text-[#0A2F44] hover:bg-[#f8fafc] dark:border-[#334155] dark:bg-[#1f2937] dark:text-[#66a4c2]">Show more posts</button>}
@@ -211,13 +214,13 @@ function Feed({ feed, params, set, canWrite, hasPlace }) {
 }
 
 function Suggestions() {
-  const [people, setPeople] = useState(null)
-  useEffect(() => { communityApi.suggestions(6).then(setPeople).catch(() => setPeople([])) }, [])
+  const [people, setPeople] = useRemembered('community:suggestions')
+  useEffect(() => { communityApi.suggestions(6).then(setPeople).catch(() => setPeople((p) => p || [])) }, [setPeople])
   return (
     <div className={`${CARD} p-4`} data-suggestions>
       <p className="text-sm font-semibold text-[#0F172A] dark:text-white">People near you</p>
       <p className="text-xs text-[#94a3b8]">Engineers to connect with, nearest first</p>
-      {!people && <p className="py-3 text-xs text-[#94a3b8]">Loading…</p>}
+      {!people && <div className="h-24" />}
       {people?.length === 0 && <p className="py-3 text-xs text-[#94a3b8]">No suggestions yet.</p>}
       <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">{people?.map((p) => <PersonRow key={p.username} person={p} />)}</ul>
       <Link to="/community/network" className="mt-1 block text-xs font-medium text-[#0A2F44] hover:underline dark:text-[#66a4c2]">See all in My network →</Link>
@@ -235,13 +238,13 @@ const ACTIVITY_TEXT = {
 }
 
 function ActivityList() {
-  const [items, setItems] = useState(null)
+  const [items, setItems] = useRemembered('community:activity')
   const [error, setError] = useState('')
-  useEffect(() => { communityApi.activity().then(setItems).catch((e) => setError(e.message)) }, [])
+  useEffect(() => { communityApi.activity().then(setItems).catch((e) => setError(e.message)) }, [setItems])
   return (
     <Panel index="04" title="Activity · last 90 days" bodyClass="">
       {error && <div className="p-3"><Notice tone="error">{error}</Notice></div>}
-      {!items && !error && <Empty>Loading…</Empty>}
+      {!items && !error && <BrickLoader size="sm" />}
       {items?.length === 0 && <Empty>No activity yet: replies, answers and new followers appear here</Empty>}
       {items?.length > 0 && (
         <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">

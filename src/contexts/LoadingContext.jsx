@@ -1,5 +1,5 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
-import StructuralLoadingAnimation from '../components/StructuralLoadingAnimation'; 
+import React, { createContext, useState, useContext } from 'react';
+import BrickLoader from '../components/ui/BrickLoader';
 
 const LoadingContext = createContext();
 
@@ -28,7 +28,7 @@ export const LoadingProvider = ({ children }) => {
   
   setTimeout(() => {
     setShowLoading(false);
-  }, 2800);
+  }, 2200);   // one full build of the square (BrickLoader)
 };
 
   return (
@@ -38,7 +38,9 @@ export const LoadingProvider = ({ children }) => {
       triggerFirstLoginLoading 
     }}>
       {children}
-      {showLoading && <StructuralLoadingAnimation />}
+      {showLoading && (
+        <div data-login-loading className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#f3f4f6] dark:bg-[#111827]"><BrickLoader label="Opening your workspace..." /></div>
+      )}
     </LoadingContext.Provider>
   );
 };

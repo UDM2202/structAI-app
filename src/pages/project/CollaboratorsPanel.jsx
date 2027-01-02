@@ -11,6 +11,7 @@ import { syncProjects } from '../../utils/projectStore'
 import { Panel, Btn, Field, TextInput, Notice, Modal, Th, RoleBadge } from '../org/orgUi'
 import { fmtDate } from '../org/orgFormat'
 import { COLLAB_ROLES } from './collaborators'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 const Hint = ({ children }) => <p className="text-xs text-[#64748b] dark:text-[#94a3b8]">{children}</p>
 
@@ -107,7 +108,7 @@ export default function CollaboratorsPanel({ project, user, collab, index = '02'
       </div>
 
       {loading && !data ? (
-        <p className="border-t border-[#e2e8f0] px-4 py-6 text-center text-sm text-[#64748b] dark:border-[#334155]">Loading…</p>
+        <BrickLoader size="sm" />
       ) : rows.length === 0 && invites.length === 0 ? (
         <p className="border-t border-[#e2e8f0] px-4 py-6 text-center text-sm text-[#64748b] dark:border-[#334155] dark:text-[#94a3b8]">No external collaborators on this project.</p>
       ) : (

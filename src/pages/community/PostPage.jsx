@@ -12,13 +12,15 @@ import { Panel, Btn, TextArea, TextInput, Field, Notice, Modal, Empty } from '..
 import { KindBadge, TagChip, AuthorLine, VoteButton, RichText } from './communityUi'
 import { ReactionBar, ReactionSummary } from './feedUi'
 import { REPORT_REASONS, STATUS_CLS, useCommunityMe } from './community'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { useRemembered } from '../../utils/viewCache'
 
 export default function PostPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [me] = useCommunityMe()
-  const [post, setPost] = useState(null)
-  const [comments, setComments] = useState([])
+  const [post, setPost] = useRemembered(`community:post:${id}`)
+  const [comments, setComments] = useRemembered(`community:comments:${id}`, [])
   const [error, setError] = useState('')
   const [flash, setFlash] = useState('')
   const [reply, setReply] = useState('')
@@ -29,8 +31,8 @@ export default function PostPage() {
     try {
       const [p, c] = await Promise.all([communityApi.post(id), communityApi.comments(id)])
       setPost(p); setComments(c); setError('')
-    } catch (e) { setError(e.status === 404 ? 'This post does not exist, was deleted, or was hidden by a moderator.' : e.message) }
-  }, [id])
+    } catch (e) { if (e.status === 404) setPost(null); setError(e.status === 404 ? 'This post does not exist, was deleted, or was hidden by a moderator.' : e.message) }
+  }, [id, setPost, setComments])
   // first load in a callback (the lint rule flags a direct call)
   useEffect(() => { Promise.resolve().then(load) }, [load])
 
@@ -49,7 +51,7 @@ export default function PostPage() {
       </AccountLayout>
     )
   }
-  if (!post) return <AccountLayout title="Community" subtitle="Post"><Empty>Loading…</Empty></AccountLayout>
+  if (!post) return <AccountLayout title="Community" subtitle="Post"><BrickLoader size="sm" /></AccountLayout>
 
   const canWrite = !me?.is_banned
   const top = comments.filter((c) => !c.parent)

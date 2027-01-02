@@ -12,6 +12,8 @@ import { Avatar, KindBadge, RichText } from './communityUi'
 import { STATUS_CLS, timeAgo } from './community'
 import { ConnectButton, LocationEditor } from './feedUi'
 import { placeLabel, regionFromLocation } from './location'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { useRemembered } from '../../utils/viewCache'
 
 const TABS = [
   { key: 'posts', label: 'Posts' },
@@ -22,7 +24,7 @@ const TABS = [
 
 export default function ProfilePage() {
   const { username } = useParams()
-  const [profile, setProfile] = useState(null)
+  const [profile, setProfile] = useRemembered(`community:profile:${username}`)
   const [error, setError] = useState('')
   const [tab, setTab] = useState('posts')
   // "Edit profile and location" on the feed opens the editor (?edit=1)
@@ -32,7 +34,7 @@ export default function ProfilePage() {
   const load = useCallback(() => {
     communityApi.profile(username).then((p) => { setProfile(p); setError('') })
       .catch((e) => setError(e.status === 404 ? 'No engineer with this username.' : e.message))
-  }, [username])
+  }, [username, setProfile])
   useEffect(() => { load() }, [load])
 
   const toggleFollow = async () => {
@@ -46,7 +48,7 @@ export default function ProfilePage() {
     return (
       <AccountLayout title="Community" subtitle="Profile">
         <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-8">
-          {error ? <><Notice tone="error">{error}</Notice><Link to="/community"><Btn>Back to the Community</Btn></Link></> : <Empty>Loading…</Empty>}
+          {error ? <><Notice tone="error">{error}</Notice><Link to="/community"><Btn>Back to the Community</Btn></Link></> : <BrickLoader size="sm" />}
         </div>
       </AccountLayout>
     )
@@ -117,13 +119,13 @@ export default function ProfilePage() {
 }
 
 function UserPosts({ username, designs }) {
-  const [data, setData] = useState(null)
+  const [data, setData] = useRemembered(`community:posts-of:${username}:${designs}`)
   const [error, setError] = useState('')
   useEffect(() => {
     communityApi.posts({ author: username, kind: designs ? 'design' : 'posts', sort: 'new' }).then(setData).catch((e) => setError(e.message))
-  }, [username, designs])
+  }, [username, designs, setData])
   if (error) return <Notice tone="error">{error}</Notice>
-  if (!data) return <Empty>Loading…</Empty>
+  if (!data) return <BrickLoader size="sm" />
   if (!data.results.length) return <Empty>{designs ? 'No shared designs' : 'No posts'}</Empty>
   return (
     <Panel bodyClass="">
@@ -145,11 +147,11 @@ function UserPosts({ username, designs }) {
 }
 
 function PeopleList({ username, direction }) {
-  const [data, setData] = useState(null)
+  const [data, setData] = useRemembered(`community:${direction}:${username}`)
   useEffect(() => {
-    (direction === 'followers' ? communityApi.followers(username) : communityApi.following(username)).then(setData).catch(() => setData({ results: [] }))
-  }, [username, direction])
-  if (!data) return <Empty>Loading…</Empty>
+    (direction === 'followers' ? communityApi.followers(username) : communityApi.following(username)).then(setData).catch(() => setData((d) => d || { results: [] }))
+  }, [username, direction, setData])
+  if (!data) return <BrickLoader size="sm" />
   if (!data.results.length) return <Empty>{direction === 'followers' ? 'No followers yet' : 'Not following anyone yet'}</Empty>
   return (
     <Panel bodyClass="">

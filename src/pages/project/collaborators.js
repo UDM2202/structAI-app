@@ -1,8 +1,9 @@
 // External collaborators of a server organisation project: people from outside
 // the organisation invited to this one project (Editor or Viewer). API:
 // /api/projects/app/<id>/collaborators/ (struct-design-hub-api apps/projects/app_collab.py).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { projectApi } from '../../services/accountsApi'
+import { useRemembered } from '../../utils/viewCache'
 
 export const COLLAB_ROLES = [
   { value: 'editor', label: 'Editor', text: 'Runs and saves designs in this project, takes part in its discussion.' },
@@ -14,7 +15,7 @@ const serverProject = (p) => (p?.server_id && p.workspace_id ? p.server_id : nul
 // { data, error, loading, reload } for a server organisation project; data null otherwise
 export function useCollaborators(project) {
   const pid = serverProject(project)
-  const [state, setState] = useState({ data: null, error: '', loading: !!pid })
+  const [state, setState] = useRemembered(`collaborators:${pid}`, { data: null, error: '', loading: !!pid })
   const reload = useCallback(async () => {
     if (!pid) { setState({ data: null, error: '', loading: false }); return }
     try {
@@ -23,7 +24,7 @@ export function useCollaborators(project) {
     } catch (e) {
       setState((s) => ({ ...s, error: e.message || 'Collaborators could not be loaded.', loading: false }))
     }
-  }, [pid])
+  }, [pid, setState])
   useEffect(() => { reload() }, [reload])
   return { ...state, reload }
 }
