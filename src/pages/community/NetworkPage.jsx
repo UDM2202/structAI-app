@@ -10,16 +10,18 @@ import { Avatar } from './communityUi'
 import { CARD, timeAgo } from './community'
 import { PersonRow, PersonLink } from './feedUi'
 import { placeLabel, CLOSENESS } from './location'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { useRemembered } from '../../utils/viewCache'
 
 export default function NetworkPage() {
-  const [net, setNet] = useState(null)
-  const [people, setPeople] = useState(null)
+  const [net, setNet] = useRemembered('community:network')
+  const [people, setPeople] = useRemembered('community:suggestions-all')
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const load = useCallback(() => {
     communityApi.network().then(setNet).catch((e) => setError(e.message))
-    communityApi.suggestions(24).then(setPeople).catch(() => setPeople([]))
-  }, [])
+    communityApi.suggestions(24).then(setPeople).catch(() => setPeople((p) => p || []))
+  }, [setNet, setPeople])
   useEffect(() => { Promise.resolve().then(load) }, [load])
 
   const act = async (fn) => {
@@ -102,7 +104,7 @@ export default function NetworkPage() {
         <aside className={`${CARD} self-start p-4 lg:sticky lg:top-4`} data-suggestions>
           <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A] dark:text-white"><FiUsers /> People you may know</p>
           <p className="text-xs text-[#94a3b8]">Nearest first, then same company or profession</p>
-          {!people && <p className="py-3 text-xs text-[#94a3b8]">Loading…</p>}
+          {!people && <BrickLoader size="sm" />}
           {people?.length === 0 && <p className="py-3 text-xs text-[#94a3b8]">No suggestions yet. <Link className="underline" to="/community">Back to the feed</Link></p>}
           <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">{people?.map((p) => <PersonRow key={p.username} person={p} onChange={load} />)}</ul>
         </aside>

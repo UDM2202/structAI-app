@@ -18,6 +18,8 @@ import { externalApi } from '../../services/accountsApi'
 import { ALL_WS } from '../../utils/projects'
 import { Panel, Btn, Notice, Modal, Field, TextInput, Th, Empty } from '../org/orgUi'
 import { fmtTs } from '../org/orgFormat'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { useRemembered } from '../../utils/viewCache'
 
 const DOWNLOAD_URL = SDH_SYNC_DOWNLOAD_URL
 const POLL_MS = 15000
@@ -84,7 +86,7 @@ const ago = (iso) => {
 export default function ExternalDesignPage() {
   const { projectId } = useParams()   // opened from a project: that project is the default
   const { listUserProjects, workspaces } = useWorkspace()
-  const [data, setData] = useState(null)
+  const [data, setData] = useRemembered('external')
   const [error, setError] = useState('')
   const [msg, setMsg] = useState(null)
   const [scope, setScope] = useState(projectId && serverProject(projectId) ? String(serverProject(projectId)) : 'all')
@@ -101,7 +103,7 @@ export default function ExternalDesignPage() {
 
   const load = useCallback(async () => {
     try { setData(await loadExternal(projectsRef.current)); setError('') } catch (e) { setError(e.message) }
-  }, [])
+  }, [setData])
   useEffect(() => {
     Promise.resolve().then(load)
     const t = setInterval(() => { if (document.visibilityState !== 'hidden') load() }, POLL_MS)
@@ -152,7 +154,7 @@ export default function ExternalDesignPage() {
           <Panel index="01" title={`External designs · ${designs.length}`} bodyClass="" className="min-w-0"
             actions={<div className="w-full min-w-[12rem] sm:w-56"><Dropdown value={scope} onChange={setScope}
               options={[{ value: 'all', label: 'All' }, { value: 'quick', label: 'Quick Design' }, ...projects.map((p) => ({ value: String(p.server_id), label: p.name }))]} /></div>}>
-            {!data && !error && <Empty>Loading…</Empty>}
+            {!data && !error && <BrickLoader size="sm" />}
             {data && designs.length === 0 && <Empty>No external designs here yet. Create one under “New external design”.</Empty>}
             {designs.length > 0 && (
               <>

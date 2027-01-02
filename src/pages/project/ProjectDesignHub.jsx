@@ -22,6 +22,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { getMembers, roleIn } from '../../utils/orgStore'
 import ToolTabs from '../../components/design/ToolTabs'
 import InviteCollaboratorDialog from './InviteCollaboratorDialog'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 const ICONS = { slab: FiLayers, 'continuous-slab': FiLayers, beam: FiBarChart2, 'continuous-beam': FiBarChart2, column: FiColumns, pad: FiSquare, combined: FiSquare, staircase: FiTriangle }
 
@@ -55,7 +56,7 @@ export default function ProjectDesignHub() {
   const collab = useCollaborators(project)   // chat @mentions: the team + external collaborators
   const [inviting, setInviting] = useState(false)
 
-  if (!project && !checked) return <Empty>Loading the project…</Empty>
+  if (!project && !checked) return <BrickLoader size="sm" className="py-16" label="Opening the project..." />
 
   if (!project) {
     return (

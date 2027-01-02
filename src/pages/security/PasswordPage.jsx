@@ -9,6 +9,7 @@ import { PASSWORD_RE, PASSWORD_RULE } from '../../utils/validation'
 import { Field, TextInput, Notice } from '../org/orgUi'
 import { SecurityShell, Card } from './securityUi'
 import { useAccountFacts } from './useAccountFacts'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 export function PasswordInput({ value, onChange, autoComplete }) {
   const [show, setShow] = useState(false)
@@ -33,7 +34,7 @@ export default function PasswordPage({ mode = 'change' }) {
   const [done, setDone] = useState(false)   // saved: leaving for /security, no redirect
   const hasPassword = facts?.has_password ?? true
 
-  if (!facts) return <SecurityShell><Card><p className="text-sm text-[#64748b] dark:text-[#94a3b8]" role="status">Loading your account…</p></Card></SecurityShell>
+  if (!facts) return <SecurityShell><Card><BrickLoader size="sm" /></Card></SecurityShell>
   // a password exists: set -> change; none: change -> set
   if (!done && setting && hasPassword) return <Navigate to="/change-password" replace />
   if (!done && !setting && !hasPassword) return <Navigate to="/set-password" replace />

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FiLoader } from "react-icons/fi";
+import BrickLoader from "./BrickLoader";
 
 // Same progress bar the slab page (StructuralInput.jsx) shows while a design
 // runs: jumps to 20%, then 45% once the request is in flight, and the page
@@ -24,7 +24,7 @@ function Bar({ label }) {
   return (
     <div ref={ref} className="mb-5">
       <div className="mb-2 flex items-center gap-3">
-        <FiLoader className="animate-spin text-[#0A2F44] dark:text-[#66a4c2]" />
+        <BrickLoader size="xs" />
         <span className="text-sm text-[#64748b] dark:text-[#94a3b8]">{label}</span>
       </div>
       <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700">

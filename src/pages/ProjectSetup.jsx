@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import BrickLoader from '../components/ui/BrickLoader'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   FiArrowLeft,
@@ -84,7 +85,7 @@ const ProjectSetup = () => {
   const [step, setStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showLoading, setShowLoading] = useState(false)
-  const [loadingProgress, setLoadingProgress] = useState(0)
+  const [createError, setCreateError] = useState('')
   const [locationInput, setLocationInput] = useState('')
   const [locationSuggestions, setLocationSuggestions] = useState([])
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -142,32 +143,6 @@ const ProjectSetup = () => {
     setFormData((prev) => ({ ...prev, location: e.target.value }))
   }
 
-  // Loading animation effect
-  useEffect(() => {
-    if (showLoading) {
-      const interval = setInterval(() => {
-        setLoadingProgress((prev) => {
-          if (prev >= 100) {
-            clearInterval(interval)
-            return 100
-          }
-          return prev + 10
-        })
-      }, 80)
-      return () => clearInterval(interval)
-    }
-  }, [showLoading])
-
-  // Auto-hide loading after 10 seconds and create project
-  useEffect(() => {
-    if (loadingProgress >= 100) {
-      setTimeout(() => {
-        setShowLoading(false)
-        handleCreateProject()
-      }, 500)
-    }
-  }, [loadingProgress])
-
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
@@ -183,6 +158,7 @@ const ProjectSetup = () => {
       setStep(2)
     } else if (step === 2) {
       setShowLoading(true)
+      handleCreateProject()
     }
   }
 
@@ -192,6 +168,7 @@ const ProjectSetup = () => {
 
   const handleCreateProject = async () => {
     setIsSubmitting(true)
+    setCreateError('')
 
     const projectData = {
       name: formData.projectName.trim(),
@@ -214,11 +191,13 @@ const ProjectSetup = () => {
         // straight into the project's design hub (no second loading screen)
         navigate(`/workspace/${projectWsId(result.project)}/projects/${result.project.id}/design`)
       } else {
-        console.error('Failed to create project:', result.error)
+        setCreateError(result.error || 'The project could not be created. Try again.')
+        setShowLoading(false)
         setIsSubmitting(false)
       }
     } catch (error) {
-      console.error('Error creating project:', error)
+      setCreateError(error?.message || 'The project could not be created. Try again.')
+      setShowLoading(false)
       setIsSubmitting(false)
     }
   }
@@ -277,33 +256,11 @@ const ProjectSetup = () => {
           </div>
         )}
 
-        {/* Loading Splash Screen */}
+        {createError && <p role="alert" className="mb-4 rounded-lg border border-red-300 px-4 py-2 text-sm text-red-600 dark:border-red-500/50 dark:text-red-400">{createError}</p>}
+
+        {/* While the project is being created */}
         {showLoading && (
-          <div className="py-12 flex flex-col items-center justify-center min-h-[400px]">
-            <div className="relative mb-8">
-              <div className="w-24 h-24 bg-[#0A2F44] rounded-2xl flex items-center justify-center animate-pulse">
-                <span className="text-white text-4xl font-bold">SDH</span>
-              </div>
-              <div className="absolute -top-2 -right-2">
-                <FiLoader className="text-3xl text-[#0A2F44] animate-spin" />
-              </div>
-            </div>
-            <h2 className="text-2xl font-bold text-[#02090d] dark:text-white mb-4">
-              Creating Your Workspace
-            </h2>
-            <p className="text-[#6b7280] dark:text-[#9ca3af] text-center mb-8 max-w-md">
-              Setting up your project structure...
-            </p>
-            <div className="w-64 h-2 bg-[#e5e7eb] dark:bg-[#374151] rounded-full overflow-hidden mb-4">
-              <div
-                className="h-full bg-[#0A2F44] transition-all duration-300 ease-out"
-                style={{ width: `${loadingProgress}%` }}
-              />
-            </div>
-            <p className="text-sm text-[#0A2F44] dark:text-[#cce1eb] font-medium">
-              {loadingProgress}% Complete
-            </p>
-          </div>
+          <div className="flex min-h-[400px] items-center justify-center"><BrickLoader label="Creating your project..." /></div>
         )}
 
         {/* Step 1: Basic Information */}

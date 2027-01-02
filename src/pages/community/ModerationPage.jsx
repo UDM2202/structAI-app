@@ -9,6 +9,8 @@ import { communityApi } from '../../services/accountsApi'
 import { Panel, Btn, TextInput, Notice, Empty, Th } from '../org/orgUi'
 import { AuthorLine } from './communityUi'
 import { REPORT_REASONS, timeAgo, useCommunityMe } from './community'
+import BrickLoader from '../../components/ui/BrickLoader'
+import { useRemembered } from '../../utils/viewCache'
 
 const reasonLabel = (r) => REPORT_REASONS.find((x) => x.value === r)?.label || r
 const STATUSES = ['open', 'actioned', 'dismissed']
@@ -16,15 +18,15 @@ const STATUSES = ['open', 'actioned', 'dismissed']
 export default function ModerationPage() {
   const [me] = useCommunityMe()
   const [status, setStatus] = useState('open')
-  const [reports, setReports] = useState(null)
-  const [log, setLog] = useState([])
+  const [reports, setReports] = useRemembered(`community:reports:${status}`)
+  const [log, setLog] = useRemembered('community:modlog', [])
   const [notes, setNotes] = useState({})
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
     communityApi.reports(status).then((d) => setReports(d.results)).catch((e) => setError(e.message))
     communityApi.modLog().then(setLog).catch(() => {})
-  }, [status])
+  }, [status, setReports, setLog])
   useEffect(() => { load() }, [load])
 
   const resolve = async (r, action) => {
@@ -48,7 +50,7 @@ export default function ModerationPage() {
           actions={<div className="flex gap-1">{STATUSES.map((s) => (
             <Btn key={s} size="sm" variant={s === status ? 'primary' : 'secondary'} onClick={() => { setReports(null); setStatus(s) }}>{s}</Btn>
           ))}</div>}>
-          {!reports && <Empty>Loading…</Empty>}
+          {!reports && <BrickLoader size="sm" />}
           {reports?.length === 0 && <Empty>{status === 'open' ? 'No open reports' : 'None'}</Empty>}
           <ul className="divide-y divide-[#e2e8f0] dark:divide-[#334155]">
             {reports?.map((r) => (

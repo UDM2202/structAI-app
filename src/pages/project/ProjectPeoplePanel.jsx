@@ -12,6 +12,7 @@ import { projectApi } from '../../services/accountsApi'
 import { ROLE_ORDER } from '../../utils/orgRbac'
 import { Panel, Btn, Field, Notice, Modal, Th, RoleBadge } from '../org/orgUi'
 import { COLLAB_ROLES } from './collaborators'
+import BrickLoader from '../../components/ui/BrickLoader'
 
 const ACCESS = {
   all: 'Every project (organisation Owner / Admin)',
@@ -83,7 +84,7 @@ export default function ProjectPeoplePanel({ project, collab, index = '01' }) {
       </div>
 
       {loading && !data ? (
-        <p className="border-t border-[#e2e8f0] px-4 py-6 text-center text-sm text-[#64748b] dark:border-[#334155]">Loading…</p>
+        <BrickLoader size="sm" />
       ) : (
         <div className="overflow-x-auto border-t border-[#e2e8f0] dark:border-[#334155]">
           <table className="w-full min-w-[640px]">
